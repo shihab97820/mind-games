@@ -1,22 +1,21 @@
-// Player profiles: list + editor (name, photo or avatar, colour).
-import { h, fill, btn, avatarEl, topbar, openDialog, confirmDialog, filePicker, resizeImage, toast } from '../core/ui.js';
+// Manage Players: list with Edit / Delete, and the Add / Edit form (name + avatar or own photo).
+import { h, fill, btn, ico, iconBtn, avatarEl, topbar, openDialog, confirmDialog, filePicker, resizeImage, toast } from '../core/ui.js';
 import { store, AVATARS, PLAYER_COLORS } from '../core/store.js';
 import { sound } from '../core/sound.js';
 
-const randomOf = (arr) => arr[Math.floor(Math.random() * arr.length)];
 let previewV = 0;
 
-/** Opens the add/edit player dialog. Resolves with the saved player, 'deleted', or null. */
-export function openPlayerEditor(existing = null) {
+/** Opens the add/edit player form. Resolves with the saved player, or null when cancelled. */
+export async function openPlayerEditor(existing = null) {
+  const count = (await store.players()).length;
   return new Promise((resolve) => {
-    const p = existing ? { ...existing } : { name: '', avatar: randomOf(AVATARS), color: randomOf(PLAYER_COLORS) };
+    // Colour is no longer chosen by hand: existing players keep theirs, new players get the next one.
+    const p = existing ? { ...existing } : { name: '', avatar: AVATARS[count % AVATARS.length], color: PLAYER_COLORS[count % PLAYER_COLORS.length] };
     let photo = p.photo || null;
     let photoChanged = false;
 
     const preview = h('div', { class: 'editor-preview' });
-    const photoBtns = h('div', { class: 'row' });
-    const avatarGrid = h('div', { class: 'avatar-grid' });
-    const colorRow = h('div', { class: 'color-row' });
+    const avatarRow = h('div', { class: 'avatar-row' });
     const name = h('input', { class: 'name-input', type: 'text', value: p.name, placeholder: 'Name', maxlength: '16', 'aria-label': 'Name', autocomplete: 'off' });
 
     const picker = filePicker({
@@ -25,82 +24,71 @@ export function openPlayerEditor(existing = null) {
           photo = await resizeImage(f, 320, true);
           photoChanged = true;
           draw();
-        } catch { toast('⚠️', 'Could not use this photo'); }
+        } catch { toast('alert', 'Could not use this photo'); }
       },
     });
 
     function draw() {
       previewV++;
-      preview.replaceChildren(avatarEl({ ...p, id: 'preview', photo, photoV: previewV }, 120));
-      fill(photoBtns, picker,
-        btn('📷', 'Photo', () => picker.click(), 'btn-blue'),
-        photo ? btn('❌', 'No photo', () => { photo = null; photoChanged = true; draw(); }, 'btn-grey') : null);
-      avatarGrid.replaceChildren(...AVATARS.map((a) => h('button', {
-        type: 'button',
-        class: 'av-pick' + (!photo && p.avatar === a ? ' on' : ''),
-        onclick: () => { sound.tap(); p.avatar = a; if (photo) { photo = null; photoChanged = true; } draw(); },
-      }, a)));
-      colorRow.replaceChildren(...PLAYER_COLORS.map((c) => h('button', {
-        type: 'button',
-        class: 'color-pick' + (p.color === c ? ' on' : ''),
-        style: `background:${c}`,
-        'aria-label': 'Colour',
-        onclick: () => { sound.tap(); p.color = c; draw(); },
-      })));
+      fill(preview, avatarEl({ ...p, id: 'preview', photo, photoV: previewV }, 96));
+      fill(avatarRow,
+        AVATARS.map((a) => h('button', {
+          type: 'button',
+          class: 'av-pick' + (!photo && p.avatar === a ? ' on' : ''),
+          'aria-label': 'Avatar',
+          onclick: () => { sound.tap(); p.avatar = a; if (photo) { photo = null; photoChanged = true; } draw(); },
+        }, a)),
+        h('button', {
+          type: 'button',
+          class: 'av-pick photo-pick' + (photo ? ' on' : ''),
+          'aria-label': 'Use my photo',
+          title: 'Use my photo',
+          onclick: () => { sound.tap(); picker.click(); },
+        }, ico('camera')),
+        picker);
     }
 
     async function save() {
-      p.name = name.value.trim() || `Player ${(await store.players()).length + (existing ? 0 : 1)}`;
+      p.name = name.value.trim() || `Player ${count + (existing ? 0 : 1)}`;
       if (photoChanged) { p.photo = photo; p.photoV = (p.photoV || 0) + 1; }
       await store.savePlayer(p);
       d.close(p);
     }
 
-    async function remove() {
-      if (await confirmDialog({ icon: '🗑️', title: `Delete ${existing.name}?`, yes: 'Delete', yesIcon: '🗑️', danger: true })) {
-        await store.deletePlayer(existing.id);
-        d.close('deleted');
-      }
-    }
-
     const d = openDialog(h('div', { class: 'editor' },
-      h('h2', { class: 'dialog-title' }, existing ? '✏️ Edit player' : '➕ New player'),
+      h('h2', { class: 'dialog-title' }, ico(existing ? 'pencil' : 'user-plus'), existing ? 'Edit player' : 'Add player'),
       preview,
-      h('label', { class: 'name-row' }, h('span', { class: 'ico' }, '✏️'), name),
-      photoBtns,
-      h('div', { class: 'mini-title' }, '😀 Avatar'),
-      avatarGrid,
-      h('div', { class: 'mini-title' }, '🎨 Colour'),
-      colorRow,
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Name'), name),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Avatar'), avatarRow,
+        h('span', { class: 'field-hint' }, ico('camera'), 'Tap the camera to use your own photo')),
       h('div', { class: 'confirm-actions' },
-        existing ? btn('🗑️', 'Delete', remove, 'btn-red') : null,
-        btn('✖️', 'Cancel', () => d.close(null), 'btn-grey'),
-        btn('✔️', 'Save', save, 'btn-green'))),
-    { cls: 'wide', onClose: (r) => resolve(r || null), dismissable: false });
+        btn('x', 'Cancel', () => d.close(null), 'btn-secondary'),
+        btn('check', 'Save', save, 'btn-primary'))),
+    { onClose: (r) => resolve(r || null), dismissable: false });
     draw();
   });
 }
 
 export function playersScreen() {
   const el = h('section', { class: 'screen players-screen' });
-  const body = h('div', { class: 'content' });
-  el.append(topbar(h('span', {}, '👨‍👩‍👧 Players')), body);
+  const body = h('div', { class: 'content narrow' });
+  el.append(topbar(h('span', { class: 'tb-title' }, ico('users'), 'Manage Players')), body);
 
   async function render() {
     const players = await store.players();
-    fill(body, 
-      players.length ? null : h('p', { class: 'empty' }, h('span', { class: 'big-ico' }, '👋'), 'Add your family!'),
-      h('div', { class: 'list' }, players.map((p) => h('div', { class: 'list-row', style: `--pc:${p.color}` },
-        avatarEl(p, 64),
+    fill(body,
+      players.length ? null : h('div', { class: 'empty' }, h('span', { class: 'empty-ico' }, ico('users')), h('p', {}, 'Add your family!')),
+      h('div', { class: 'card-list' }, players.map((p) => h('div', { class: 'player-row' },
+        avatarEl(p, 44),
         h('span', { class: 'row-name' }, p.name),
-        btn('✏️', 'Edit', async () => { if (await openPlayerEditor(p)) render(); }, 'btn-blue btn-sm'),
-        btn('🗑️', '', async () => {
-          if (await confirmDialog({ icon: '🗑️', title: `Delete ${p.name}?`, yes: 'Delete', yesIcon: '🗑️', danger: true })) {
+        iconBtn('pencil', `Edit ${p.name}`, async () => { if (await openPlayerEditor(p)) render(); }),
+        iconBtn('trash', `Delete ${p.name}`, async () => {
+          if (await confirmDialog({ icon: 'trash', title: `Delete ${p.name}?`, yes: 'Delete', yesIcon: 'trash', danger: true })) {
             await store.deletePlayer(p.id);
             render();
           }
-        }, 'btn-red btn-sm')))),
-      h('div', { class: 'play-row' }, btn('➕', 'New player', async () => { if (await openPlayerEditor()) render(); }, 'btn-green btn-big')),
+        }, 'danger')))),
+      h('div', { class: 'play-row' }, btn('user-plus', 'Add player', async () => { if (await openPlayerEditor()) render(); }, 'btn-primary')),
     );
   }
 

@@ -77,7 +77,7 @@ export const router = {
       if (ok === false || stack[stack.length - 1] !== top) return;
     }
     if (stack.length > 1) { popTop(); return; }
-    const leave = await confirmDialog({ icon: '🚪', title: 'Exit Mind Games?', yes: 'Exit', yesIcon: '🚪', no: 'Stay', noIcon: '🏠' });
+    const leave = await confirmDialog({ icon: 'logout', title: 'Exit Mind Games?', yes: 'Exit', yesIcon: 'logout', no: 'Stay', noIcon: 'home' });
     if (leave) {
       exiting = true;
       history.go(armed ? -2 : -1);

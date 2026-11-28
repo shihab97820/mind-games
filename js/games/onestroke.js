@@ -65,9 +65,9 @@ for (const lvl of Object.keys(SHAPES)) {
 export default {
   id: 'onestroke',
   name: 'One Stroke',
-  icon: '✏️',
-  colors: ['#fb923c', '#ef4444'],
-  how: [['☝️', 'Draw the shape in one line'], ['🚫', 'No line twice']],
+  icon: 'g-onestroke',
+  colors: ['#f59e0b', '#ef4444'],
+  how: [['hand', 'Draw the shape in one line'], ['ban', 'No line twice'], ['timer', 'Be quick!']],
   defaults: { level: 'easy', shape: { easy: 0, medium: 0, hard: 0 } },
   next(cfg) {
     const idx = { easy: 0, medium: 0, hard: 0, ...(cfg.shape || {}) };
@@ -199,14 +199,14 @@ export default {
     svg.addEventListener('pointerup', up);
     svg.addEventListener('pointercancel', up);
 
-    ctx.tool('↩️', 'Undo', () => {
+    ctx.tool('undo', 'Undo', () => {
       if (ctx.finished || !order.length) return;
       used.delete(order.pop());
       path.pop();
       if (!order.length && path.length === 1) path = [];
       paint();
     });
-    ctx.tool('🔄', 'Restart', () => { if (!ctx.finished) reset(); });
+    ctx.tool('rotate-ccw', 'Restart', () => { if (!ctx.finished) reset(); });
 
     live.setAttribute('visibility', 'hidden');
     paint();

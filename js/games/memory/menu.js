@@ -1,27 +1,15 @@
-// Memory game start screen: mode toggle, who is playing, quick settings summary and the Play button.
+// Memory game start screen: mode toggle, History and Settings (top right), who is playing,
+// a summary of the current settings, and the Play button.
 import { router } from '../../core/router.js';
-import { h, fill, btn, iconBtn, avatarEl, topbar, toast, alertDialog } from '../../core/ui.js';
+import { h, fill, btn, ico, iconBtn, avatarEl, topbar, toast, alertDialog, segToggle } from '../../core/ui.js';
 import { store, GUEST } from '../../core/store.js';
 import { sound } from '../../core/sound.js';
 import { openPlayerEditor } from '../../screens/players.js';
 import { MODES, LEVELS, currentTheme, plannedCards } from './themes.js';
 
 export function modeToggle(onChange) {
-  const wrap = h('div', { class: 'seg', role: 'group', 'aria-label': 'Game mode' });
-  const paint = () => wrap.replaceChildren(...Object.entries(MODES).map(([id, m]) => h('button', {
-    type: 'button',
-    class: 'seg-btn' + (store.settings.mode === id ? ' on' : ''),
-    'aria-pressed': String(store.settings.mode === id),
-    onclick: () => {
-      if (store.settings.mode === id) return;
-      sound.tap();
-      store.save({ mode: id });
-      paint();
-      onChange?.();
-    },
-  }, h('span', { class: 'seg-ico' }, m.icon), h('span', { class: 'seg-lbl' }, m.label))));
-  paint();
-  return wrap;
+  return segToggle(Object.entries(MODES).map(([id, m]) => ({ id, icon: m.icon, label: m.label })),
+    store.settings.mode, (id) => { store.save({ mode: id }); onChange?.(); }, 'Game mode');
 }
 
 export function memoryMenu() {
@@ -60,14 +48,21 @@ export function memoryMenu() {
         style: `--pc:${p.color}`,
         'aria-pressed': String(order >= 0),
         onclick: () => { sound.tap(); toggle(p.id); },
-      }, avatarEl(p, 72), h('span', { class: 'pt-name' }, p.name),
+      }, avatarEl(p, 56), h('span', { class: 'pt-name' }, p.name),
       order >= 0 ? h('span', { class: 'pt-badge' }, String(order + 1)) : null);
     };
+    const chip = (icon, text, off = false) => h('button', { type: 'button', class: 'sum-chip' + (off ? ' off' : ''), onclick: openSettings }, ico(icon), text);
 
-    fill(el, 
-      topbar(h('span', {}, '🃏 Memory'), { right: [modeToggle(render), iconBtn('⋮', 'Settings', openSettings, 'menu-dots')] }),
+    fill(el,
+      topbar(h('span', { class: 'tb-title' }, ico('g-memory'), 'Memory'), {
+        right: [
+          modeToggle(render),
+          iconBtn('trophy', 'History', () => router.go('history', { gameId: 'memory' })),
+          iconBtn('settings', 'Settings', openSettings),
+        ],
+      }),
       h('div', { class: 'content' },
-        h('h3', { class: 'section-title' }, '👥 Who is playing?'),
+        h('h3', { class: 'section-title' }, ico('users'), 'Who is playing?'),
         h('div', { class: 'player-grid' },
           players.map(tile),
           tile(GUEST),
@@ -78,33 +73,33 @@ export function memoryMenu() {
               const p = await openPlayerEditor();
               if (p && p.id) { store.save({ lastPlayers: [...selected(), p.id] }); render(); }
             },
-          }, h('span', { class: 'avatar add-av', style: '--s:72px' }, '➕'), h('span', { class: 'pt-name' }, 'New player'))),
-        h('h3', { class: 'section-title' }, '⚙️ Game'),
+          }, h('span', { class: 'avatar add-av', style: '--s:56px' }, ico('plus')), h('span', { class: 'pt-name' }, 'Add player'))),
+        h('h3', { class: 'section-title' }, ico(MODES[s.mode].icon), `${MODES[s.mode].label} game`),
         h('div', { class: 'summary' },
-          h('button', { type: 'button', class: 'sum-chip', onclick: openSettings }, h('span', { class: 'ico' }, theme.icon), theme.label),
-          h('button', { type: 'button', class: 'sum-chip', onclick: openSettings }, h('span', { class: 'ico' }, '🃏'), `${total} cards`),
-          h('button', { type: 'button', class: 'sum-chip', onclick: openSettings }, h('span', { class: 'ico' }, lvl.icon), lvl.label),
-          h('button', { type: 'button', class: 'sum-chip' + (s.peek ? '' : ' off'), onclick: openSettings }, h('span', { class: 'ico' }, '👀'), s.peek ? '3 sec look' : 'No look'),
-          h('button', { type: 'button', class: 'sum-chip' + (s.timer ? '' : ' off'), onclick: openSettings }, h('span', { class: 'ico' }, '⏱️'), s.timer ? 'Timer on' : 'Timer off')),
+          chip(theme.icon, theme.label),
+          chip('cards', `${total} cards`),
+          chip(lvl.icon, lvl.label),
+          chip('eye', s.peek ? '3 sec look' : 'No look', !s.peek),
+          chip('timer', s.timer ? 'Timer on' : 'Timer off', !s.timer)),
         h('div', { class: 'play-row' },
-          btn('▶️', 'Play', play, 'btn-green btn-play' + (sel.length ? '' : ' disabled')))),
+          btn('play', 'Play', play, 'btn-primary btn-play' + (sel.length ? '' : ' disabled')))),
     );
   }
 
   async function play() {
     const sel = selected();
-    if (!sel.length) { toast('👆', 'Choose who is playing'); return; }
+    if (!sel.length) { toast('hand', 'Choose who is playing'); return; }
     const s = store.settings;
     if (s.mode === 'pair' && s.pairTheme === 'photos') {
       const count = (await store.photos()).length;
       if (count < 3) {
-        const r = await alertDialog({ icon: '🖼️', title: 'Add at least 3 photos first', ok: 'OK', extra: { icon: '➕', label: 'Add photos' } });
+        const r = await alertDialog({ icon: 'image', title: 'Add at least 3 photos first', ok: 'OK', extra: { icon: 'plus', label: 'Add photos' } });
         if (r === 'extra') router.go('memory-settings');
         return;
       }
     }
     const { wanted, max, total } = await plannedCards();
-    if (wanted > max) toast('🃏', `${total} cards for this theme`);
+    if (wanted > max) toast('cards', `${total} cards for this theme`);
     router.go('memory-game', { players: sel.map(byId) });
   }
 

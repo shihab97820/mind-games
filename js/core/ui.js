@@ -1,6 +1,32 @@
 // Small DOM helpers and shared UI pieces (buttons, dialogs, toasts, avatars).
 import { sound } from './sound.js';
 import { store } from './store.js';
+import { ICONS } from './icons.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+
+/** An icon: an SVG from the icon set when the name is known, otherwise the text (emoji) as given. */
+export function ico(name, cls = '') {
+  if (name && typeof name === 'object' && name.nodeType) return name;
+  if (ICONS[name]) {
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', ('i ' + cls).trim());
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.innerHTML = ICONS[name];
+    return svg;
+  }
+  const span = document.createElement('span');
+  span.className = ('emo ' + cls).trim();
+  span.setAttribute('aria-hidden', 'true');
+  span.textContent = name ?? '';
+  return span;
+}
 
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -27,16 +53,16 @@ export function fill(el, ...kids) {
   return el;
 }
 
-/** Big button with an icon and a short label. */
+/** Button with an icon and a short label. */
 export function btn(icon, label, onClick, cls = '') {
   return h('button', {
     type: 'button',
     class: 'btn ' + cls,
     onclick: (e) => { sound.tap(); onClick?.(e); },
-  }, h('span', { class: 'ico', 'aria-hidden': 'true' }, icon), label ? h('span', { class: 'lbl' }, label) : null);
+  }, h('span', { class: 'ico', 'aria-hidden': 'true' }, ico(icon)), label ? h('span', { class: 'lbl' }, label) : null);
 }
 
-/** Round icon-only button (label used for screen readers / tooltip). */
+/** Icon-only button (label used for screen readers / tooltip). */
 export function iconBtn(icon, label, onClick, cls = '') {
   return h('button', {
     type: 'button',
@@ -44,17 +70,36 @@ export function iconBtn(icon, label, onClick, cls = '') {
     'aria-label': label,
     title: label,
     onclick: (e) => { sound.tap(); onClick?.(e); },
-  }, h('span', { 'aria-hidden': 'true' }, icon));
+  }, ico(icon));
+}
+
+/** Small segmented toggle (e.g. Pair / Sequence). options: [{id, icon, label}] */
+export function segToggle(options, value, onChange, ariaLabel = 'Mode') {
+  const wrap = h('div', { class: 'seg', role: 'group', 'aria-label': ariaLabel });
+  const paint = (v) => wrap.replaceChildren(...options.map((o) => h('button', {
+    type: 'button',
+    class: 'seg-btn' + (v === o.id ? ' on' : ''),
+    'aria-pressed': String(v === o.id),
+    title: o.label,
+    onclick: () => {
+      if (v === o.id) return;
+      sound.tap();
+      paint(o.id);
+      onChange(o.id);
+    },
+  }, ico(o.icon), h('span', { class: 'seg-lbl' }, o.label))));
+  paint(value);
+  return wrap;
 }
 
 export function soundToggle() {
-  const b = iconBtn('', 'Sound', () => {
+  const b = iconBtn('volume', 'Sound', () => {
     store.save({ sound: !store.settings.sound });
     paint();
     if (store.settings.sound) sound.tap();
   }, 'sound-toggle');
   const paint = () => {
-    b.firstChild.textContent = store.settings.sound ? '🔊' : '🔇';
+    b.replaceChildren(ico(store.settings.sound ? 'volume' : 'volume-x'));
     b.classList.toggle('off', !store.settings.sound);
   };
   paint();
@@ -80,10 +125,33 @@ export function brandTitle(cls = '') {
 
 export function topbar(title, { back = true, right = [] } = {}) {
   return h('header', { class: 'topbar' },
-    back ? iconBtn('⬅️', 'Back', () => import('./router.js').then((m) => m.router.back()), 'back-btn') : null,
+    back ? iconBtn('arrow-left', 'Back', () => import('./router.js').then((m) => m.router.back()), 'back-btn') : null,
     h('h2', { class: 'topbar-title' }, title),
     h('div', { class: 'topbar-right' }, right));
 }
+
+// ---------- settings building blocks ----------
+export function choice({ icon, label, on, onClick, disabled = false, cls = '' }) {
+  return h('button', {
+    type: 'button',
+    class: `choice ${cls}` + (on ? ' on' : '') + (disabled ? ' disabled' : ''),
+    'aria-pressed': String(!!on),
+    onclick: () => { if (disabled) { toast('ban', 'Not for this theme'); return; } sound.tap(); onClick(); },
+  }, h('span', { class: 'choice-ico' }, typeof icon === 'string' && /^\d+$/.test(icon) ? icon : ico(icon)),
+  h('span', { class: 'choice-lbl' }, label), on ? h('span', { class: 'tick' }, ico('check')) : null);
+}
+
+export function switchRow(icon, label, value, onChange) {
+  return h('button', {
+    type: 'button',
+    class: 'switch-row' + (value ? ' on' : ''),
+    role: 'switch',
+    'aria-checked': String(value),
+    onclick: () => { sound.tap(); onChange(!value); },
+  }, h('span', { class: 'sw-ico' }, ico(icon)), h('span', { class: 'sw-lbl' }, label), h('span', { class: 'switch' }, h('span', { class: 'knob' })));
+}
+
+export const panel = (icon, title, ...kids) => h('div', { class: 'panel' }, h('h3', { class: 'section-title' }, ico(icon), title), kids);
 
 // ---------- dialogs ----------
 const dialogStack = [];
@@ -117,10 +185,10 @@ export function closeTopDialog() {
   return true;
 }
 
-export function confirmDialog({ icon = '❓', title, yes = 'Yes', yesIcon = '✔️', no = 'No', noIcon = '✖️', danger = false }) {
+export function confirmDialog({ icon = 'info', title, yes = 'Yes', yesIcon = 'check', no = 'No', noIcon = 'x', danger = false }) {
   return new Promise((resolve) => {
     const d = openDialog(h('div', { class: 'confirm' },
-      h('div', { class: 'confirm-icon' }, icon),
+      h('div', { class: 'confirm-icon' + (danger ? ' danger' : '') }, ico(icon)),
       h('h2', { class: 'confirm-title' }, title),
       h('div', { class: 'confirm-actions' },
         btn(noIcon, no, () => d.close(false), 'btn-grey'),
@@ -129,10 +197,10 @@ export function confirmDialog({ icon = '❓', title, yes = 'Yes', yesIcon = '✔
   });
 }
 
-export function alertDialog({ icon = 'ℹ️', title, okIcon = '👍', ok = 'OK', extra = null }) {
+export function alertDialog({ icon = 'info', title, okIcon = 'check', ok = 'OK', extra = null }) {
   return new Promise((resolve) => {
     const d = openDialog(h('div', { class: 'confirm' },
-      h('div', { class: 'confirm-icon' }, icon),
+      h('div', { class: 'confirm-icon' }, ico(icon)),
       h('h2', { class: 'confirm-title' }, title),
       h('div', { class: 'confirm-actions' },
         extra ? btn(extra.icon, extra.label, () => d.close('extra'), 'btn-blue') : null,
@@ -143,7 +211,7 @@ export function alertDialog({ icon = 'ℹ️', title, okIcon = '👍', ok = 'OK'
 
 // ---------- toast ----------
 export function toast(icon, text, ms = 2200) {
-  const t = h('div', { class: 'toast', role: 'status' }, h('span', { class: 'ico' }, icon), h('span', {}, text));
+  const t = h('div', { class: 'toast', role: 'status' }, h('span', { class: 'ico' }, ico(icon)), h('span', {}, text));
   document.getElementById('overlays').append(t);
   const close = () => { t.classList.add('closing'); setTimeout(() => t.remove(), 250); };
   if (ms) setTimeout(close, ms);

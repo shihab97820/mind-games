@@ -1,19 +1,20 @@
 import { router } from '../core/router.js';
-import { h, fill, btn, iconBtn, brandTitle, soundToggle, openDialog } from '../core/ui.js';
+import { h, fill, ico, iconBtn, brandTitle, soundToggle, openDialog, btn } from '../core/ui.js';
 import { sound } from '../core/sound.js';
 import { GAMES } from '../games/registry.js';
+
+const gameIcon = (g, size = '') => h('span', { class: 'game-badge ' + size, style: `--c1:${g.colors[0]};--c2:${g.colors[1]}` }, ico(g.icon));
 
 /** The ⋮ games menu (top-left of the home screen). */
 export function openGamesMenu() {
   const d = openDialog(h('div', { class: 'games-menu' },
-    h('h2', { class: 'dialog-title' }, '🎮 Games'),
+    h('h2', { class: 'dialog-title' }, ico('grid'), 'Games'),
     h('div', { class: 'games-menu-list' }, GAMES.map((g) => h('button', {
       type: 'button',
       class: 'gm-tile',
-      style: `--c1:${g.colors[0]};--c2:${g.colors[1]}`,
       onclick: () => { sound.tap(); d.close(); router.go(g.screen); },
-    }, h('span', { class: 'gm-ico' }, g.icon), h('span', { class: 'gm-name' }, g.name)))),
-    btn('✖️', 'Close', () => d.close(), 'btn-grey')), { cls: 'wide' });
+    }, gameIcon(g, 'lg'), h('span', { class: 'gm-name' }, g.name)))),
+    btn('x', 'Close', () => d.close(), 'btn-secondary')), { cls: 'wide' });
 }
 
 export function homeScreen() {
@@ -21,22 +22,22 @@ export function homeScreen() {
 
   function render() {
     fill(el,
-      h('div', { class: 'home-top' }, iconBtn('⋮', 'Games', openGamesMenu, 'menu-dots'), soundToggle()),
-      h('header', { class: 'home-head' },
-        h('img', { class: 'home-logo', src: 'icons/icon-192.png', alt: '', width: 96, height: 96 }),
+      h('header', { class: 'home-top' },
+        iconBtn('more', 'Games', openGamesMenu),
+        h('div', { class: 'home-top-right' },
+          iconBtn('users', 'Manage players', () => router.go('players')),
+          soundToggle())),
+      h('div', { class: 'home-head' },
+        h('img', { class: 'home-logo', src: 'icons/icon-192.png', alt: '', width: 72, height: 72 }),
         brandTitle()),
       h('div', { class: 'game-list' },
         GAMES.map((g) => h('button', {
           type: 'button',
           class: 'game-tile',
-          style: `--c1:${g.colors[0]};--c2:${g.colors[1]}`,
           onclick: () => { sound.tap(); router.go(g.screen); },
-        }, h('span', { class: 'game-ico' }, g.icon), h('span', { class: 'game-name' }, g.name), h('span', { class: 'game-play' }, '▶️'))),
+        }, gameIcon(g), h('span', { class: 'game-name' }, g.name), h('span', { class: 'game-go' }, ico('chevron-right')))),
         h('div', { class: 'game-tile soon', 'aria-disabled': 'true' },
-          h('span', { class: 'game-ico' }, '🚧'), h('span', { class: 'game-name' }, 'More games soon'))),
-      h('nav', { class: 'home-nav' },
-        btn('👨‍👩‍👧', 'Players', () => router.go('players'), 'btn-blue'),
-        btn('🏆', 'Scores', () => router.go('scores'), 'btn-yellow')),
+          h('span', { class: 'game-badge muted-badge' }, ico('plus')), h('span', { class: 'game-name' }, 'More games soon'))),
     );
   }
 

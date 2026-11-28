@@ -3,18 +3,19 @@
 A small, offline-first family games app (PWA). Plain HTML, CSS and JavaScript, with no build step and no server.
 Everything is stored on the device. There are no ads and no tracking.
 
-First game: **🃏 Memory Cards** with two modes:
+Games (open them from the home screen or the ⋮ menu at the top left):
 
-- **🧩 Pairs**: find matching pairs. Themes: Animals, Fruits, Faces, Colours, Numbers, Dots, Picture + sound, Family photos.
-- **🔢 Sequence**: flip the numbers in order 1, 2, 3… Themes: Numbers, Dots.
+- **Memory Cards** (1+ players) with two modes, switched at the top right:
+  - **Pairs**: find matching pairs. Themes: Animals, Fruits, Faces, Colours, Numbers, Dots, Picture + sound, Family photos.
+  - **Sequence**: flip the numbers in order 1, 2, 3… Themes: Numbers, Dots.
+- **Puzzle** (timed, one player) with two modes, switched at the top right:
+  - **Jigsaw**: drag picture pieces into place (4 to 36 pieces, built-in pictures or your own photos).
+  - **Slide**: slide numbered or picture tiles back into order (3×3, 4×4, 5×5).
+- **Color Path** (timed): join same-coloured dots without crossing lines, dots or blocked cells.
+- **One Stroke** (timed): draw a shape in one line without going over a line twice.
 
-Puzzle games (Easy / Medium / Hard, scores saved per player). Open them from the home screen or the ⋮ menu at the top left:
-
-- **🌈 Color Path**: join same-coloured dots without crossing lines, dots or rocks.
-- **✏️ One Stroke**: draw a shape in one line without going over a line twice.
-- **🧩 Photo Puzzle**: drag picture pieces into place (4 to 36 pieces, built-in pictures or your own photos).
-- **🔢 Slide Puzzle**: slide numbered or picture tiles back into order (3×3, 4×4, 5×5).
-- **💡 Lights Out**: turn all the lights off; a tap flips a light and its neighbours. Has a hint button.
+Each game has its own **History** (trophy icon): recent games, each player's best time / wins, and "New Best!" marks.
+Players are managed from the people icon at the top right of the home screen.
 
 ## Run locally
 
@@ -30,7 +31,7 @@ loads from the network first, so your edits show up when you reload.
 1. Push this folder to a GitHub repository on the `main` branch.
 2. In the repo, open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
 3. Every push to `main` runs `.github/workflows/deploy.yml`. It stamps a new build id into `sw.js` and publishes the site.
-   Open copies of the app then show **✨ Update available → 🔄 Update**.
+   Open copies of the app then show **Update available → Update**.
 
 ## Project layout
 
@@ -38,22 +39,24 @@ loads from the network first, so your edits show up when you reload.
 index.html, manifest.webmanifest, sw.js   app shell, PWA manifest, offline cache
 css/app.css, css/games.css                base styles, puzzle-game styles
 js/main.js                                start-up
-js/core/        router.js (screens + Back button), store.js / db.js (IndexedDB + settings),
-                sound.js (synthesised sounds), ui.js (buttons, dialogs, avatars), updates.js
-js/screens/     home, players, scores
+js/core/        router.js (screens + Back button), store.js / db.js (IndexedDB, settings, data migration),
+                sound.js (synthesised sounds), icons.js (SVG icon set), ui.js (buttons, dialogs, avatars), updates.js
+js/screens/     home, players (Manage Players), history (per-game History)
 js/games/       registry.js (games list), index.js, memory/ (menu, settings, game, themes),
-                common/shell.js (shared puzzle start/play/win screens), common/pictures.js,
-                colorpath.js, onestroke.js, jigsaw.js, slide.js, lights.js (one file per puzzle game)
+                common/shell.js (shared start/play/result screens + timer for timed games), common/pictures.js,
+                puzzle/ (index.js + jigsaw.js + slide.js modes), colorpath.js, onestroke.js
 icons/          app icons (made by tools/make_icons.py)
 ```
 
-### Add a new puzzle game
+### Add a new timed game
 
 1. Create `js/games/<name>.js` exporting a game object. The comment at the top of `js/games/common/shell.js` shows the
-   shape: id, name, icon, colours, level settings and a `start(ctx)` function that builds the board.
-2. Add it to `PUZZLE_GAMES` in `js/games/registry.js`. It then appears on the home screen and in the ⋮ menu, with its own
-   start screen, scores, quit confirm and win screen.
-3. Add the file to the `ASSETS` list in `sw.js`.
+   shape: id, name, icon, colours, level settings and a `start(ctx)` function that builds the board. A game can also have
+   `modes` (like Puzzle) to get the top-right mode toggle.
+2. Add it to `TIMED_GAMES` in `js/games/registry.js`. It then appears on the home screen and in the ⋮ menu, with its own
+   start screen, timer, History, quit confirm and result screen.
+3. If it needs a new icon, add an SVG to `js/core/icons.js`.
+4. Add the file to the `ASSETS` list in `sw.js`.
 
 ### Add a different kind of game
 

@@ -1,19 +1,17 @@
-// Photo Puzzle: a picture cut into square pieces. Drag each piece onto the board; it snaps
-// into place when dropped near its spot.
-import { h } from '../core/ui.js';
-import { sound } from '../core/sound.js';
-import { shuffle, panel, choice, switchRow } from './common/shell.js';
-import { picturePanel, squareUrl } from './common/pictures.js';
+// Puzzle → Jigsaw mode: a picture cut into square pieces. Drag each piece onto the board;
+// it snaps into place when dropped near its spot.
+import { h } from '../../core/ui.js';
+import { sound } from '../../core/sound.js';
+import { shuffle, panel, choice, switchRow } from '../common/shell.js';
+import { picturePanel, squareUrl } from '../common/pictures.js';
 
 const LEVEL_PIECES = { easy: 4, medium: 9, hard: 16 };
 const PIECE_OPTIONS = [4, 9, 16, 25, 36];
 
 export default {
-  id: 'jigsaw',
-  name: 'Photo Puzzle',
-  icon: '🧩',
-  colors: ['#34d399', '#0ea5e9'],
-  how: [['✋', 'Drag the pieces'], ['🖼️', 'Make the picture']],
+  label: 'Jigsaw',
+  icon: 'm-jigsaw',
+  how: [['move', 'Drag the pieces'], ['image', 'Make the picture'], ['timer', 'Be quick!']],
   defaults: { level: 'easy', pieces: 4, picture: 'builtin:farm', ghost: true },
   onLevel: (id) => ({ pieces: LEVEL_PIECES[id] }),
   variant: (cfg) => cfg.pieces,
@@ -21,10 +19,10 @@ export default {
   async settings({ cfg, set }) {
     return [
       await picturePanel(cfg.picture, (src) => set({ picture: src })),
-      panel('✂️ Pieces', h('div', { class: 'choice-grid nums' }, PIECE_OPTIONS.map((p) =>
-        choice({ icon: String(p), label: '🧩', on: cfg.pieces === p, cls: 'num-choice', onClick: () => set({ pieces: p }) })))),
+      panel('g-puzzle', 'Pieces', h('div', { class: 'choice-grid nums' }, PIECE_OPTIONS.map((p) =>
+        choice({ icon: String(p), label: 'pieces', on: cfg.pieces === p, cls: 'num-choice', onClick: () => set({ pieces: p }) })))),
       h('div', { class: 'panel switches' },
-        switchRow('👻', 'Show faint picture on the board', cfg.ghost, (v) => set({ ghost: v }))),
+        switchRow('eye', 'Show faint picture on the board', cfg.ghost, (v) => set({ ghost: v }))),
     ];
   },
 

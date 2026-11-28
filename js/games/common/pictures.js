@@ -1,9 +1,8 @@
 // Pictures for Photo Puzzle and Slide Puzzle: built-in pictures (drawn on a canvas with emoji,
 // so they need no image files) plus the family photos already stored by the memory game.
-import { h, btn, toast, filePicker, resizeImage } from '../../core/ui.js';
+import { h, btn, ico, toast, filePicker, resizeImage, panel } from '../../core/ui.js';
 import { store } from '../../core/store.js';
 import { sound } from '../../core/sound.js';
-import { panel } from './shell.js';
 
 // items: [emoji, x, y, size] as fractions of the picture size
 export const BUILTIN = [
@@ -121,9 +120,9 @@ export async function picturePanel(value, onPick) {
     onFiles: async ([f]) => {
       try {
         const p = await store.addPhoto(await resizeImage(f, 900));
-        toast('✅', 'Photo added');
+        toast('check-circle', 'Photo added');
         onPick('photo:' + p.id);
-      } catch { toast('⚠️', 'Could not add photo'); }
+      } catch { toast('alert', 'Could not add photo'); }
     },
   });
   const thumb = (src, url, label) => h('button', {
@@ -132,11 +131,11 @@ export async function picturePanel(value, onPick) {
     'aria-label': label,
     title: label,
     onclick: () => { sound.tap(); onPick(src); },
-  }, h('img', { src: url, alt: '' }), value === src ? h('span', { class: 'tick' }, '✔️') : null);
+  }, h('img', { src: url, alt: '' }), value === src ? h('span', { class: 'tick' }, ico('check')) : null);
 
-  return panel('🖼️ Picture',
+  return panel('image', 'Picture',
     h('div', { class: 'pic-grid' },
       BUILTIN.map((b) => thumb('builtin:' + b.id, builtinUrl(b.id, 240), b.label)),
       photos.map((p) => thumb('photo:' + p.id, store.blobUrl('photo:' + p.id, p.blob), 'Photo'))),
-    h('div', { class: 'row' }, picker, btn('📷', 'Add my photo', () => picker.click(), 'btn-blue')));
+    h('div', { class: 'row' }, picker, btn('camera', 'Use my photo', () => picker.click(), 'btn-secondary')));
 }

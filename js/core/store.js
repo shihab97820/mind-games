@@ -12,13 +12,13 @@ const DEFAULTS = {
   peek: true,            // show all cards for 3 seconds at start
   sound: true,
   timer: false,
+  tick: true,            // soft tick sound in timed games
   lastPlayers: ['guest'],
 };
 
 export const GUEST = { id: 'guest', name: 'Guest', avatar: '🙂', color: '#94a3b8', guest: true };
 
-export const AVATARS = ['🦁', '🐯', '🐼', '🐨', '🐸', '🐵', '🦊', '🐻', '🐰', '🐱', '🐶', '🐷',
-  '🐮', '🦄', '🐔', '🐧', '👦', '👧', '👨', '👩', '👴', '👵', '👶', '🧔'];
+export const AVATARS = ['👦', '👧', '👨', '👩', '👴', '👵'];
 export const PLAYER_COLORS = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#2dd4bf', '#60a5fa', '#a78bfa', '#f472b6'];
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -34,6 +34,31 @@ export const store = {
   async init() {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch { /* ignore */ }
     await db.open();
+    await this.migrate();
+  },
+
+  /** One-time upgrade of saved data to the per-game history layout (nothing is deleted). */
+  async migrate() {
+    const FLAG = 'mg.migrated.v2';
+    try { if (localStorage.getItem(FLAG)) return; } catch { return; }
+    const rows = await db.getAll('results');
+    const players = await db.getAll('players');
+    const nameOf = (id) => players.find((p) => p.id === id)?.name;
+    const changed = [];
+    for (const r of rows) {
+      const before = JSON.stringify(r);
+      if (!r.game) r.game = 'memory';
+      if (r.game === 'jigsaw' || r.game === 'slide') { r.mode = r.game; r.game = 'puzzle'; }
+      if (!r.name && nameOf(r.playerId)) r.name = nameOf(r.playerId);
+      if (JSON.stringify(r) !== before) changed.push(r);
+    }
+    if (changed.length) await db.putMany('results', changed);
+    // Puzzle settings: old separate games -> modes of the new "Puzzle" game
+    const games = { ...(this.settings.games || {}) };
+    if (games.jigsaw && !games['puzzle:jigsaw']) games['puzzle:jigsaw'] = games.jigsaw;
+    if (games.slide && !games['puzzle:slide']) games['puzzle:slide'] = games.slide;
+    this.save({ games });
+    try { localStorage.setItem(FLAG, '1'); } catch { /* ignore */ }
   },
 
   save(patch) {
@@ -87,6 +112,14 @@ export const store = {
   async resetPlayer(playerId) {
     const rows = await this.results(playerId);
     await db.delMany('results', rows.map((r) => r.id));
+  },
+  allResults() { return db.getAll('results'); },
+  /** Removes one game's history (results + best-time records). */
+  async clearGameHistory(gameIds) {
+    const rows = await db.getAll('results');
+    await db.delMany('results', rows.filter((r) => gameIds.includes(r.game)).map((r) => r.id));
+    const bests = await db.getAll('bests');
+    await db.delMany('bests', bests.filter((b) => gameIds.includes(b.game || (String(b.key).split(':')[0]))).map((b) => b.key));
   },
   async resetAll() {
     await db.clear('results');

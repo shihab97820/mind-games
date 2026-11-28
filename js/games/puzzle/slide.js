@@ -1,27 +1,25 @@
-// Slide Puzzle: tiles in a grid with one gap. Tap a tile in the gap's row or column to slide it.
-// Shuffles are made by random legal moves from the solved board, so they are always solvable.
-import { h } from '../core/ui.js';
-import { sound } from '../core/sound.js';
-import { rand, panel, choice } from './common/shell.js';
-import { picturePanel, squareUrl } from './common/pictures.js';
+// Puzzle → Slide mode: tiles in a grid with one gap. Tap a tile in the gap's row or column to
+// slide it. Shuffles are made by random legal moves from the solved board, so they are always solvable.
+import { h } from '../../core/ui.js';
+import { sound } from '../../core/sound.js';
+import { rand, panel, choice } from '../common/shell.js';
+import { picturePanel, squareUrl } from '../common/pictures.js';
 
 const SIZES = { easy: 3, medium: 4, hard: 5 };
 const COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'];
 
 export default {
-  id: 'slide',
-  name: 'Slide Puzzle',
-  icon: '🔢',
-  colors: ['#60a5fa', '#8b5cf6'],
-  how: [['👆', 'Tap a tile next to the gap'], ['🔢', 'Put it back in order']],
+  label: 'Slide',
+  icon: 'm-slide',
+  how: [['hand', 'Tap a tile next to the gap'], ['m-slide', 'Put the tiles back in order'], ['timer', 'Be quick!']],
   defaults: { level: 'easy', kind: 'numbers', picture: 'builtin:farm' },
   variant: (cfg) => cfg.kind,
 
   async settings({ cfg, set }) {
     return [
-      panel('🧱 Tiles', h('div', { class: 'choice-grid two' },
-        choice({ icon: '🔢', label: 'Numbers', on: cfg.kind === 'numbers', onClick: () => set({ kind: 'numbers' }) }),
-        choice({ icon: '🖼️', label: 'Picture', on: cfg.kind === 'picture', onClick: () => set({ kind: 'picture' }) }))),
+      panel('m-slide', 'Tiles', h('div', { class: 'choice-grid two' },
+        choice({ icon: '1️⃣', label: 'Numbers', on: cfg.kind === 'numbers', onClick: () => set({ kind: 'numbers' }) }),
+        choice({ icon: 'image', label: 'Picture', on: cfg.kind === 'picture', onClick: () => set({ kind: 'picture' }) }))),
       cfg.kind === 'picture' ? await picturePanel(cfg.picture, (src) => set({ picture: src })) : null,
     ];
   },

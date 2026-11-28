@@ -66,9 +66,9 @@ export function generate(n, pairs, rocks) {
 export default {
   id: 'colorpath',
   name: 'Color Path',
-  icon: '🌈',
-  colors: ['#f472b6', '#a855f7'],
-  how: [['☝️', 'Draw from a dot'], ['🔴➖🔴', 'to the same colour'], ['🚫', "Don't cross lines"]],
+  icon: 'g-colorpath',
+  colors: ['#ec4899', '#8b5cf6'],
+  how: [['hand', 'Draw from a dot'], ['link', 'to the same colour'], ['ban', "Don't cross lines"], ['timer', 'Be quick!']],
   defaults: { level: 'easy' },
 
   start(ctx) {
@@ -90,9 +90,9 @@ export default {
       const x = i % n, y = Math.floor(i / n);
       cellsG.append(s('rect', { x: x + 0.04, y: y + 0.04, width: 0.92, height: 0.92, rx: 0.16, class: 'cp-cell' }));
       if (rockSet.has(i)) {
-        const t = s('text', { x: x + 0.5, y: y + 0.56, class: 'cp-rock' });
-        t.textContent = '🪨';
-        cellsG.append(t);
+        // rock / blocked cell
+        cellsG.append(s('rect', { x: x + 0.14, y: y + 0.14, width: 0.72, height: 0.72, rx: 0.18, class: 'cp-rock' }));
+        cellsG.append(s('path', { d: `M${x + 0.3} ${y + 0.3}L${x + 0.7} ${y + 0.7}M${x + 0.7} ${y + 0.3}L${x + 0.3} ${y + 0.7}`, class: 'cp-rock-x' }));
       }
     }
     ctx.stage.append(svg);
@@ -112,8 +112,8 @@ export default {
 
     function fail(cell) {
       const [x, y] = center(cell);
-      const t = s('text', { x, y: y + 0.06, class: 'cp-x' });
-      t.textContent = '❌';
+      const t = s('g', { class: 'cp-x' });
+      t.append(s('circle', { cx: x, cy: y, r: 0.34 }), s('path', { d: `M${x - 0.14} ${y - 0.14}L${x + 0.14} ${y + 0.14}M${x + 0.14} ${y - 0.14}L${x - 0.14} ${y + 0.14}` }));
       fxG.append(t);
       setTimeout(() => t.remove(), 900);
       lines[active] = [];
@@ -194,7 +194,7 @@ export default {
     svg.addEventListener('pointerup', end);
     svg.addEventListener('pointercancel', end);
 
-    ctx.tool('🔄', 'Clear lines', () => {
+    ctx.tool('rotate-ccw', 'Clear lines', () => {
       if (ctx.finished) return;
       lines = pz.dots.map(() => []);
       done = pz.dots.map(() => false);

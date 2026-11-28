@@ -1,6 +1,6 @@
 // The memory game board: Pair mode and Sequence mode.
 import { router } from '../../core/router.js';
-import { h, btn, iconBtn, avatarEl, confirmDialog, soundToggle } from '../../core/ui.js';
+import { h, btn, ico, iconBtn, avatarEl, confirmDialog, soundToggle } from '../../core/ui.js';
 import { store } from '../../core/store.js';
 import { sound } from '../../core/sound.js';
 import { currentTheme, LEVELS, plannedCards, shuffle } from './themes.js';
@@ -47,12 +47,12 @@ export async function memoryGame({ players }) {
   // ---------- DOM ----------
   const chips = h('div', { class: 'turn-chips' });
   const timeText = h('span', {}, '0:00');
-  const timerChip = h('div', { class: 'stat-chip', hidden: !s.timer, title: 'Time' }, '⏱️', timeText);
+  const timerChip = h('div', { class: 'stat-chip', hidden: !s.timer, title: 'Time' }, ico('timer'), timeText);
   const nextText = h('span', {}, '1');
-  const nextChip = h('div', { class: 'stat-chip next-chip', hidden: mode !== 'sequence', title: 'Next number' }, '👉', nextText);
-  const finishBtn = mode === 'sequence' && ps.length > 1 ? iconBtn('🏁', 'Finish game', finishNow) : null;
+  const nextChip = h('div', { class: 'stat-chip next-chip', hidden: mode !== 'sequence', title: 'Next number' }, ico('target'), nextText);
+  const finishBtn = mode === 'sequence' && ps.length > 1 ? iconBtn('flag', 'Finish game', finishNow) : null;
   const bar = h('header', { class: 'topbar game-bar' },
-    iconBtn('⬅️', 'Back', () => router.back(), 'back-btn'), chips, nextChip, timerChip, finishBtn, soundToggle());
+    iconBtn('arrow-left', 'Back', () => router.back(), 'back-btn'), chips, nextChip, timerChip, finishBtn, soundToggle());
   const board = h('div', { class: 'board' });
   const boardWrap = h('div', { class: 'board-wrap' }, board);
   const layer = h('div', { class: 'game-layer' });
@@ -94,7 +94,7 @@ export async function memoryGame({ players }) {
       style: `--pc:${p.color}`,
       title: p.name,
     }, avatarEl(p, 40), ps.length <= 2 ? h('span', { class: 'chip-name' }, p.name) : null,
-    h('span', { class: 'chip-score' }, '⭐', String(scoreOf(p))))));
+    h('span', { class: 'chip-score' }, ico('star'), String(scoreOf(p))))));
     boardWrap.style.setProperty('--pc', cur().color);
     const active = chips.querySelector('.active');
     if (active && chips.scrollWidth > chips.clientWidth) {
@@ -137,7 +137,7 @@ export async function memoryGame({ players }) {
 
   function peek() {
     return new Promise((resolve) => {
-      const cd = h('div', { class: 'countdown' }, h('span', { class: 'cd-eye' }, '👀'), h('span', { class: 'cd-num' }, '3'));
+      const cd = h('div', { class: 'countdown' }, h('span', { class: 'cd-eye' }, ico('eye')), h('span', { class: 'cd-num' }, '3'));
       layer.append(cd);
       later(() => { cards.forEach((c) => setOpen(c, true)); sound.flip(); }, 200);
       let n = 3;
@@ -164,7 +164,7 @@ export async function memoryGame({ players }) {
     lock = true;
     sound.turn();
     const b = h('div', { class: 'turn-banner', style: `--pc:${p.color}` },
-      h('div', { class: 'tb-inner' }, avatarEl(p, 120), h('div', { class: 'tb-name' }, '👉 ', p.name)));
+      h('div', { class: 'tb-inner' }, avatarEl(p, 120), h('div', { class: 'tb-name' }, ico('arrow-right'), p.name)));
     layer.append(b);
     const done = () => { if (!b.isConnected) return; b.remove(); cb(); };
     b.addEventListener('click', done);
@@ -244,7 +244,7 @@ export async function memoryGame({ players }) {
 
   async function finishNow() {
     if (finished || !started) return;
-    const ok = await confirmDialog({ icon: '🏁', title: 'Finish the game now?', yes: 'Finish', yesIcon: '🏁', no: 'Keep playing', noIcon: '▶️' });
+    const ok = await confirmDialog({ icon: 'flag', title: 'Finish the game now?', yes: 'Finish', yesIcon: 'flag', no: 'Keep playing', noIcon: 'play' });
     if (ok && !finished) endGame(null);
   }
 
@@ -263,10 +263,6 @@ export async function memoryGame({ players }) {
     const complete = mode === 'pair' ? cards.every((x) => x.matched) : !!finisher;
     const date = Date.now();
     const time = complete ? Math.round(elapsed) : null;
-    await store.addResults(ps.filter((p) => !p.guest).map((p) => ({
-      playerId: p.id, date, game: 'memory', mode, theme: theme.id, cards: total,
-      score: scoreOf(p), won: winners.includes(p), players: ps.length, mistakes: p.mistakes, time,
-    })));
     let record = false, prevBest = null;
     if (s.timer && complete) {
       const key = `memory:${mode}:${theme.id}:${total}`;
@@ -274,9 +270,14 @@ export async function memoryGame({ players }) {
       if (!prevBest || time < prevBest.time) {
         record = true;
         const w = winners[0] || ps[0];
-        await store.setBest(key, { time, playerId: w.id, name: w.name, avatar: w.avatar, mode, theme: theme.id, cards: total, date });
+        await store.setBest(key, { time, playerId: w.id, name: w.name, avatar: w.avatar, game: 'memory', mode, theme: theme.id, cards: total, date });
       }
     }
+    await store.addResults(ps.filter((p) => !p.guest).map((p) => ({
+      playerId: p.id, name: p.name, date, game: 'memory', mode, theme: theme.id, cards: total, level: s.level,
+      score: scoreOf(p), won: winners.includes(p), players: ps.length, mistakes: p.mistakes, time,
+      newBest: record && (winners[0] || ps[0]) === p,
+    })));
     showWin(winners, record, prevBest);
   }
 
@@ -286,25 +287,26 @@ export async function memoryGame({ players }) {
     const draw = winners.length > 1;
     const shown = winners.length ? winners : ps;
     const sorted = [...ps].sort((a, b) => scoreOf(b) - scoreOf(a));
-    const title = !winners.length ? '🙂 Good try!' : draw ? '🤝 Draw!' : multi ? '🎉 Winner!' : '🎉 Well done!';
+    const title = !winners.length ? 'Good try!' : draw ? 'Draw!' : multi ? 'Winner!' : 'Well done!';
     const win = h('div', { class: 'win' }, confetti(), h('div', { class: 'win-card' },
-      h('div', { class: 'win-trophy' }, draw ? '🤝' : '🏆'),
+      h('div', { class: 'win-trophy' }, ico(draw ? 'users' : 'trophy')),
       h('div', { class: 'win-avatars' }, shown.map((p) => h('div', { class: 'win-av' },
-        winners.length ? h('span', { class: 'crown' }, '👑') : null, avatarEl(p, 92), h('div', { class: 'win-name' }, p.name)))),
+        winners.length ? h('span', { class: 'crown' }, ico('crown')) : null, avatarEl(p, 80), h('div', { class: 'win-name' }, p.name)))),
       h('h2', { class: 'win-title' }, title),
       multi
-        ? h('ol', { class: 'win-scores' }, sorted.map((p) => h('li', {}, avatarEl(p, 40), h('span', { class: 'nm' }, p.name), h('b', {}, '⭐ ' + scoreOf(p)))))
+        ? h('ol', { class: 'win-scores' }, sorted.map((p) => h('li', {}, avatarEl(p, 40), h('span', { class: 'nm' }, p.name), h('b', { class: 'score' }, ico('star'), String(scoreOf(p))))))
         : h('div', { class: 'win-stats' },
-          h('span', { class: 'stat-chip big' }, '⭐', String(scoreOf(ps[0]))),
-          h('span', { class: 'stat-chip big' }, '❌', String(ps[0].mistakes))),
+          h('span', { class: 'stat-chip big', title: 'Score' }, ico('star'), String(scoreOf(ps[0]))),
+          h('span', { class: 'stat-chip big', title: 'Mistakes' }, ico('x-circle'), String(ps[0].mistakes))),
       s.timer ? h('div', { class: 'win-time' + (record ? ' record' : '') },
-        '⏱️ ' + fmtTime(elapsed),
-        record ? h('span', {}, ' 🥇 New record!') : prevBest ? h('span', { class: 'muted' }, ` · 🥇 ${fmtTime(prevBest.time)}`) : null) : null,
+        ico('timer'), fmtTime(elapsed),
+        record ? h('span', { class: 'badge-best' }, ico('star'), 'New Best!') : prevBest ? h('span', { class: 'muted' }, ` · Best ${fmtTime(prevBest.time)}`) : null) : null,
       h('div', { class: 'win-actions' },
-        btn('🔁', 'Play again', () => newGame(), 'btn-green btn-big'),
+        btn('refresh', 'Play again', () => newGame(), 'btn-primary btn-lg'),
         h('div', { class: 'row' },
-          btn('⚙️', 'Menu', () => router.back(), 'btn-blue'),
-          btn('🏠', 'Home', () => router.home(), 'btn-purple')))));
+          btn('trophy', 'History', () => router.go('history', { gameId: 'memory' }), 'btn-secondary'),
+          btn('arrow-left', 'Menu', () => router.back(), 'btn-secondary'),
+          btn('home', 'Home', () => router.home(), 'btn-secondary')))));
     layer.append(win);
   }
 
@@ -317,7 +319,7 @@ export async function memoryGame({ players }) {
     },
     async onBack() {
       if (finished) return true;
-      return confirmDialog({ icon: '🚪', title: 'Quit game?', yes: 'Quit', yesIcon: '🚪', no: 'Keep playing', noIcon: '▶️', danger: true });
+      return confirmDialog({ icon: 'logout', title: 'Quit game?', yes: 'Quit', yesIcon: 'logout', no: 'Keep playing', noIcon: 'play', danger: true });
     },
     onLeave() { token++; stopAll(); ro.disconnect(); },
   };

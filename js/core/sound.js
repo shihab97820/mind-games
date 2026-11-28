@@ -183,6 +183,10 @@ export const sound = {
   tap() { if (enabled()) voice({ type: 'sine', f: [[0, 700], [0.05, 500]], g: [[0, 0], [0.005, 0.15], [0.06, 0]] }); },
   flip() { if (enabled()) noise({ g: [[0, 0], [0.005, 0.35], [0.08, 0]], filter: { type: 'bandpass', f: [[0, 1800], [0.08, 3500]], q: 1 } }); },
   tick() { if (enabled()) note(880, 0, 0.12, 'sine', 0.25); },
+  /** Very quiet clock tick for timed games. */
+  softTick() {
+    if (enabled()) voice({ type: 'sine', f: [[0, 1500], [0.03, 1100]], g: [[0, 0], [0.003, 0.07], [0.04, 0]] });
+  },
   match() {
     if (!enabled()) return;
     note(660, 0, 0.15); note(880, 0.1, 0.15); note(1320, 0.2, 0.35);

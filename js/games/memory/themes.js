@@ -5,14 +5,14 @@
 import { store } from '../../core/store.js';
 
 export const MODES = {
-  pair: { icon: '🧩', label: 'Pairs' },
-  sequence: { icon: '🔢', label: 'Sequence' },
+  pair: { icon: 'm-pair', label: 'Pairs' },
+  sequence: { icon: 'm-sequence', label: 'Sequence' },
 };
 
 export const LEVELS = {
-  easy: { icon: '🐢', label: 'Easy', flipBack: 1600, cards: 10 },
-  medium: { icon: '🐇', label: 'Medium', flipBack: 1000, cards: 20 },
-  hard: { icon: '🚀', label: 'Hard', flipBack: 600, cards: 30 },
+  easy: { icon: 'level-1', label: 'Easy', flipBack: 1600, cards: 10 },
+  medium: { icon: 'level-2', label: 'Medium', flipBack: 1000, cards: 20 },
+  hard: { icon: 'level-3', label: 'Hard', flipBack: 600, cards: 30 },
 };
 
 export const CARD_OPTIONS = {

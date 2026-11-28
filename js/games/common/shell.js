@@ -1,24 +1,27 @@
-// Shared frame for the single-player puzzle games (Color Path, One Stroke, Photo Puzzle,
-// Slide Puzzle, Lights Out): start screen (player, level, settings, sound), play screen
-// (top bar with moves / time / tools), quit confirm, win screen, and saving scores.
+// Shared frame for the timed single-player games (Puzzle, Color Path, One Stroke):
+// start screen (mode toggle, History, player, level, mode-specific settings), play screen
+// (running timer that pauses when the app is hidden or "Quit game?" is open, soft tick sound),
+// big completion time, result screen, and saving each result to the game's History.
 //
 // A game is a plain object ("def"):
-//   { id, name, icon, colors:[c1,c2], how:[[icon,text],…], defaults:{…},
-//     settings?({cfg,set}) -> Promise<Element|null>   extra panels on the start screen
-//     onLevel?(levelId) -> patch                        settings to apply when a level is picked
-//     variant?(cfg) -> string                           splits best-time records (e.g. piece count)
-//     next?(cfg) -> patch                               what "Next level" changes (default: harder level)
-//     start(ctx) -> {destroy?} | Promise                builds the puzzle into ctx.stage }
+//   { id, name, icon, colors:[c1,c2], legacyIds?:[…],
+//     how:[[icon,text],…], defaults:{…}, settings?, onLevel?, variant?, next?, start(ctx)
+//     — or, for a game with modes, modes: { <modeId>: { label, icon, how, defaults, settings?, … start(ctx) } } }
+//   settings({cfg,set}) -> Promise<Element|Element[]|null>  extra panels on the start screen
+//   onLevel(levelId) -> patch      settings to apply when a level is picked
+//   variant(cfg) -> string         splits best times (e.g. piece count)
+//   next(cfg) -> patch             what "Next level" changes (default: one level harder)
+//   start(ctx) -> {destroy?}       builds the puzzle into ctx.stage; calls ctx.win() when solved
 import { router } from '../../core/router.js';
-import { h, fill, btn, iconBtn, avatarEl, topbar, confirmDialog, soundToggle, openDialog } from '../../core/ui.js';
+import { h, fill, btn, ico, iconBtn, avatarEl, topbar, confirmDialog, openDialog, segToggle, choice, switchRow, panel } from '../../core/ui.js';
 import { store, GUEST } from '../../core/store.js';
 import { sound } from '../../core/sound.js';
 import { openPlayerEditor } from '../../screens/players.js';
 
 export const LEVELS = {
-  easy: { icon: '🐢', label: 'Easy' },
-  medium: { icon: '🐇', label: 'Medium' },
-  hard: { icon: '🚀', label: 'Hard' },
+  easy: { icon: 'level-1', label: 'Easy' },
+  medium: { icon: 'level-2', label: 'Medium' },
+  hard: { icon: 'level-3', label: 'Hard' },
 };
 export const LEVEL_ORDER = ['easy', 'medium', 'hard'];
 export const harder = (id) => LEVEL_ORDER[Math.min(LEVEL_ORDER.indexOf(id) + 1, LEVEL_ORDER.length - 1)];
@@ -36,38 +39,35 @@ export function shuffle(arr) {
   return arr;
 }
 
-// ---------- per-game settings (store.settings.games[id]) ----------
-export function getCfg(def) {
-  return { level: 'easy', ...(def.defaults || {}), ...((store.settings.games || {})[def.id] || {}) };
+export { choice, switchRow, panel };
+
+// ---------- modes + per-game settings (store.settings.games) ----------
+const games = () => store.settings.games || {};
+export function getMode(def) {
+  if (!def.modes) return null;
+  const m = games()[def.id]?.mode;
+  return def.modes[m] ? m : Object.keys(def.modes)[0];
 }
-export function setCfg(def, patch) {
-  const all = { ...(store.settings.games || {}) };
-  all[def.id] = { ...getCfg(def), ...patch };
+export function setMode(def, mode) {
+  const all = { ...games() };
+  all[def.id] = { ...(all[def.id] || {}), mode };
   store.save({ games: all });
 }
-
-// ---------- small UI pieces for game settings ----------
-export function choice({ icon, label, on, onClick, cls = '' }) {
-  return h('button', {
-    type: 'button',
-    class: `choice ${cls}` + (on ? ' on' : ''),
-    'aria-pressed': String(!!on),
-    onclick: () => { sound.tap(); onClick(); },
-  }, h('span', { class: 'choice-ico' }, icon), h('span', { class: 'choice-lbl' }, label), on ? h('span', { class: 'tick' }, '✔️') : null);
+/** The game with its current mode's parts filled in. */
+export function resolve(def) {
+  if (!def.modes) return { ...def, key: def.id, mode: null };
+  const mode = getMode(def);
+  const md = def.modes[mode];
+  return { ...def, ...md, id: def.id, name: def.name, icon: def.icon, modeIcon: md.icon, modeLabel: md.label, key: `${def.id}:${mode}`, mode };
 }
-
-export function switchRow(icon, label, value, onChange) {
-  return h('button', {
-    type: 'button',
-    class: 'switch-row' + (value ? ' on' : ''),
-    role: 'switch',
-    'aria-checked': String(value),
-    onclick: () => { sound.tap(); onChange(!value); },
-  }, h('span', { class: 'ico' }, icon), h('span', { class: 'sw-lbl' }, label),
-  h('span', { class: 'switch' }, h('span', { class: 'knob' }, value ? '✔' : '✖')));
+export function getCfg(d) {
+  return { level: 'easy', ...(d.defaults || {}), ...(games()[d.key] || {}) };
 }
-
-export const panel = (title, ...kids) => h('div', { class: 'panel' }, h('h3', { class: 'section-title' }, title), kids);
+export function setCfg(d, patch) {
+  const all = { ...games() };
+  all[d.key] = { ...getCfg(d), ...patch };
+  store.save({ games: all });
+}
 
 async function currentPlayer() {
   const id = store.settings.puzzlePlayer || 'guest';
@@ -80,9 +80,11 @@ export function puzzleMenu(def) {
   const el = h('section', { class: 'screen menu-screen puzzle-menu' });
 
   async function render() {
+    const d = resolve(def);
     const players = await store.players();
-    const cfg = getCfg(def);
+    const cfg = getCfg(d);
     const sel = (await currentPlayer()).id;
+    const s = store.settings;
     const pick = (id) => { store.save({ puzzlePlayer: id }); render(); };
     const tile = (p) => h('button', {
       type: 'button',
@@ -90,17 +92,21 @@ export function puzzleMenu(def) {
       style: `--pc:${p.color}`,
       'aria-pressed': String(p.id === sel),
       onclick: () => { sound.tap(); pick(p.id); },
-    }, avatarEl(p, 72), h('span', { class: 'pt-name' }, p.name), p.id === sel ? h('span', { class: 'pt-badge' }, '✔') : null);
+    }, avatarEl(p, 56), h('span', { class: 'pt-name' }, p.name), p.id === sel ? h('span', { class: 'pt-badge' }, ico('check')) : null);
 
-    const extra = def.settings ? await def.settings({ cfg, set: (patch) => { setCfg(def, patch); render(); } }) : null;
+    const extra = d.settings ? await d.settings({ cfg, set: (patch) => { setCfg(d, patch); render(); } }) : null;
 
     fill(el,
-      topbar(h('span', {}, `${def.icon} ${def.name}`), { right: [soundToggle()] }),
+      topbar(h('span', { class: 'tb-title' }, ico(def.icon), def.name), {
+        right: [
+          def.modes ? segToggle(Object.entries(def.modes).map(([id, m]) => ({ id, icon: m.icon, label: m.label })), d.mode,
+            (m) => { setMode(def, m); render(); }, 'Puzzle type') : null,
+          iconBtn('trophy', 'History', () => router.go('history', { gameId: def.id })),
+        ],
+      }),
       h('div', { class: 'content' },
-        h('div', { class: 'game-hero', style: `--c1:${def.colors[0]};--c2:${def.colors[1]}` },
-          h('span', { class: 'hero-ico' }, def.icon),
-          h('div', { class: 'how' }, def.how.map(([i, t]) => h('span', { class: 'how-chip' }, h('span', { class: 'ico' }, i), t)))),
-        h('h3', { class: 'section-title' }, '👤 Who is playing?'),
+        h('div', { class: 'how' }, d.how.map(([i, t]) => h('span', { class: 'how-chip' }, ico(i), t))),
+        h('h3', { class: 'section-title' }, ico('users'), 'Who is playing?'),
         h('div', { class: 'player-grid' },
           players.map(tile),
           tile(GUEST),
@@ -111,29 +117,30 @@ export function puzzleMenu(def) {
               const p = await openPlayerEditor();
               if (p && p.id) pick(p.id);
             },
-          }, h('span', { class: 'avatar add-av', style: '--s:72px' }, '➕'), h('span', { class: 'pt-name' }, 'New player'))),
-        panel('📶 Level', h('div', { class: 'choice-grid three' }, LEVEL_ORDER.map((id) => choice({
+          }, h('span', { class: 'avatar add-av', style: '--s:56px' }, ico('plus')), h('span', { class: 'pt-name' }, 'Add player'))),
+        panel('level-2', 'Level', h('div', { class: 'choice-grid three' }, LEVEL_ORDER.map((id) => choice({
           icon: LEVELS[id].icon, label: LEVELS[id].label, on: cfg.level === id,
-          onClick: () => { setCfg(def, { level: id, ...(def.onLevel?.(id) || {}) }); render(); },
+          onClick: () => { setCfg(d, { level: id, ...(d.onLevel?.(id) || {}) }); render(); },
         })))),
         extra,
         h('div', { class: 'panel switches' },
-          switchRow(store.settings.sound ? '🔊' : '🔇', 'Sound', store.settings.sound, (v) => { store.save({ sound: v }); render(); })),
-        h('div', { class: 'play-row' }, btn('▶️', 'Play', () => router.go(`${def.id}-play`), 'btn-green btn-play'))),
+          switchRow(s.tick ? 'tick-on' : 'tick-off', 'Clock tick sound', s.tick, (v) => { store.save({ tick: v }); render(); }),
+          switchRow(s.sound ? 'volume' : 'volume-x', 'Sound', s.sound, (v) => { store.save({ sound: v }); render(); })),
+        h('div', { class: 'play-row' }, btn('play', 'Play', () => router.go(`${def.id}-play`), 'btn-primary btn-play'))),
     );
   }
 
   return { el, onShow: render };
 }
 
-// ---------- win overlay ----------
-const CONFETTI = ['#ff5757', '#ff9f1c', '#ffd60a', '#2ec4b6', '#3a86ff', '#8338ec', '#ff006e', '#22c55e'];
+// ---------- confetti ----------
+const CONFETTI = ['#f97316', '#facc15', '#22c55e', '#06b6d4', '#6366f1', '#ec4899'];
 function confetti() {
   const wrap = h('div', { class: 'confetti', 'aria-hidden': 'true' });
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 60; i++) {
     wrap.append(h('i', {
       style: `left:${Math.random() * 100}%;background:${CONFETTI[i % CONFETTI.length]};` +
-        `animation-delay:${(Math.random() * 1.8).toFixed(2)}s;animation-duration:${(2.6 + Math.random() * 2).toFixed(2)}s;` +
+        `animation-delay:${(Math.random() * 1.5).toFixed(2)}s;animation-duration:${(2.6 + Math.random() * 2).toFixed(2)}s;` +
         `--r:${Math.round(Math.random() * 360)}deg;--x:${Math.round(Math.random() * 120 - 60)}px`,
     }));
   }
@@ -143,8 +150,9 @@ function confetti() {
 // ---------- play screen ----------
 export async function puzzlePlay(def) {
   const player = await currentPlayer();
-  let cfg = getCfg(def);
-  let game = null, token = 0, moves = 0, startAt = 0, elapsed = 0, timerInt = 0, finished = false, started = false, shown = false;
+  const d = resolve(def);
+  let cfg = getCfg(d);
+  let game = null, token = 0, moves = 0, finished = false, started = false, shown = false;
   const timers = new Set();
   const resizers = new Set();
   const later = (fn, ms) => {
@@ -154,35 +162,67 @@ export async function puzzlePlay(def) {
     return id;
   };
 
-  const movesText = h('span', {}, '0');
-  const timeText = h('span', {}, '0:00');
-  const levelIco = h('span', {});
+  // ----- timer: pauses while the app is hidden or the quit dialog is open -----
+  let acc = 0, runAt = 0, running = false, ready = false, lastSec = 0, hiddenPause = false, dialogPause = false, tickInt = 0;
+  const elapsed = () => acc + (running ? performance.now() - runAt : 0);
+  const run = () => {
+    if (running || finished || !ready || hiddenPause || dialogPause) return;
+    running = true;
+    runAt = performance.now();
+    timerChip.classList.remove('paused');
+  };
+  const halt = () => {
+    if (!running) return;
+    acc += performance.now() - runAt;
+    running = false;
+    timerChip.classList.add('paused');
+  };
+  const onVisibility = () => {
+    hiddenPause = document.visibilityState === 'hidden';
+    if (hiddenPause) halt(); else run();
+  };
+
+  const timeText = h('span', { class: 'time-text' }, '0:00');
+  const timerChip = h('div', { class: 'timer-chip', title: 'Time' }, ico('timer'), timeText);
+  function tick() {
+    const e = elapsed();
+    timeText.textContent = fmtTime(e);
+    const sec = Math.floor(e / 1000);
+    if (running && sec > lastSec) {
+      lastSec = sec;
+      if (store.settings.tick) sound.softTick();
+    }
+  }
+
+  const tickBtn = iconBtn('tick-on', 'Clock tick sound', () => {
+    store.save({ tick: !store.settings.tick });
+    paintTick();
+  }, 'tick-toggle');
+  const paintTick = () => {
+    tickBtn.replaceChildren(ico(store.settings.tick ? 'tick-on' : 'tick-off'));
+    tickBtn.classList.toggle('off', !store.settings.tick);
+  };
+  paintTick();
+
   const tools = h('div', { class: 'tools' });
   const previewSlot = h('div', { class: 'preview-slot' });
   const bar = h('header', { class: 'topbar game-bar puzzle-bar' },
-    iconBtn('⬅️', 'Back', () => router.back(), 'back-btn'),
+    iconBtn('arrow-left', 'Back', () => router.back(), 'back-btn'),
     h('div', { class: 'turn-chips' },
-      h('div', { class: 'chip solo', style: `--pc:${player.color}`, title: player.name }, avatarEl(player, 40), h('span', { class: 'chip-name' }, player.name)),
-      h('div', { class: 'stat-chip', title: 'Moves' }, '👣', movesText),
-      h('div', { class: 'stat-chip', title: 'Time' }, '⏱️', timeText),
-      h('div', { class: 'stat-chip', title: 'Level' }, levelIco)),
-    previewSlot, tools, soundToggle());
+      h('div', { class: 'chip solo', style: `--pc:${player.color}`, title: player.name }, avatarEl(player, 32), h('span', { class: 'chip-name' }, player.name)),
+      timerChip),
+    previewSlot, tools, tickBtn);
   const stage = h('div', { class: 'puzzle-stage' });
   const layer = h('div', { class: 'game-layer' });
   const el = h('section', { class: 'screen game-screen puzzle-screen' }, bar, stage, layer);
   const ro = new ResizeObserver(() => resizers.forEach((f) => f()));
 
-  const tick = () => {
-    if (startAt && !finished) elapsed = performance.now() - startAt;
-    timeText.textContent = fmtTime(elapsed);
-  };
-
   function showPreview(url) {
-    const d = openDialog(h('div', { class: 'preview-big' }, h('img', { src: url, alt: '' }), btn('👍', 'OK', () => d.close(), 'btn-green')));
+    const dlg = openDialog(h('div', { class: 'preview-big' }, h('img', { src: url, alt: '' }), btn('check', 'OK', () => dlg.close(), 'btn-primary')));
   }
 
   const ctx = {
-    def, player, stage,
+    def: d, player, stage,
     get cfg() { return cfg; },
     get level() { return cfg.level; },
     get finished() { return finished; },
@@ -190,12 +230,7 @@ export async function puzzlePlay(def) {
     later,
     onResize(fn) { resizers.add(fn); },
     tool(icon, label, fn) { const b = iconBtn(icon, label, fn, 'tool-btn'); tools.append(b); return b; },
-    move(n = 1) {
-      if (finished) return;
-      started = true;
-      moves += n;
-      movesText.textContent = String(moves);
-    },
+    move(n = 1) { if (!finished) { started = true; moves += n; } },
     preview(url) {
       fill(previewSlot, h('button', { type: 'button', class: 'preview-btn', 'aria-label': 'Show picture', title: 'Picture', onclick: () => { sound.tap(); showPreview(url); } },
         h('img', { src: url, alt: '' })));
@@ -215,85 +250,99 @@ export async function puzzlePlay(def) {
     const my = token;
     timers.forEach(clearTimeout);
     timers.clear();
-    clearInterval(timerInt);
     game?.destroy?.();
     game = null;
     resizers.clear();
     fill(layer); fill(tools); fill(previewSlot); fill(stage);
-    cfg = getCfg(def);
-    moves = 0; finished = false; started = false; elapsed = 0; startAt = 0;
-    movesText.textContent = '0';
+    cfg = getCfg(d);
+    moves = 0; finished = false; started = false;
+    acc = 0; running = false; ready = false; lastSec = 0;
     timeText.textContent = '0:00';
-    levelIco.textContent = LEVELS[cfg.level]?.icon || '🐢';
-    const g = await def.start(ctx);
+    const g = await d.start(ctx);
     if (my !== token) { g?.destroy?.(); return; }
     game = g;
-    startAt = performance.now();
-    timerInt = setInterval(tick, 250);
+    ready = true;
+    run();
     resizers.forEach((f) => f());
   }
 
   function nextLevel() {
-    const patch = def.next ? def.next(cfg) : (() => { const l = harder(cfg.level); return { level: l, ...(def.onLevel?.(l) || {}) }; })();
-    setCfg(def, patch);
+    const patch = d.next ? d.next(cfg) : (() => { const l = harder(cfg.level); return { level: l, ...(d.onLevel?.(l) || {}) }; })();
+    setCfg(d, patch);
     newGame();
   }
 
   async function win() {
     if (finished) return;
+    halt();
     finished = true;
-    clearInterval(timerInt);
-    tick();
-    const time = Math.round(elapsed);
+    const time = Math.round(acc);
+    timeText.textContent = fmtTime(time);
     const date = Date.now();
-    const variant = String(def.variant?.(cfg) ?? '');
-    if (!player.guest) {
-      await store.addResults([{ playerId: player.id, date, game: def.id, level: cfg.level, variant, score: moves, moves, won: true, time, players: 1 }]);
-    }
-    const key = `${def.id}:${cfg.level}:${variant}`;
-    const prev = player.guest ? null : await store.best(key);
-    const record = !player.guest && (!prev || time < prev.time);
-    if (record) {
-      await store.setBest(key, { time, playerId: player.id, name: player.name, avatar: player.avatar, game: def.id, level: cfg.level, variant, date });
-    }
-    later(() => showWin(time, record, prev), 700);
+    const variant = String(d.variant?.(cfg) ?? '');
+    const same = (r) => r.game === def.id && r.playerId === player.id && (r.mode || null) === (d.mode || null)
+      && r.level === cfg.level && String(r.variant ?? '') === variant && r.time;
+    const prev = (await store.allResults()).filter(same);
+    const prevBest = prev.length ? Math.min(...prev.map((r) => r.time)) : null;
+    const isBest = prevBest == null || time < prevBest;
+    await store.addResults([{
+      playerId: player.id, name: player.name, date, game: def.id, mode: d.mode, level: cfg.level, variant,
+      score: moves, moves, won: true, time, players: 1, newBest: isBest,
+    }]);
+    sound.win();
+    // 1) the time, big, in the middle of the screen
+    const pop = h('div', { class: 'time-pop' }, h('div', { class: 'tp-inner' }, ico('timer'), h('span', { class: 'tp-time' }, fmtTime(time)),
+      isBest ? h('span', { class: 'badge-best' }, ico('star'), 'New Best!') : null));
+    layer.append(pop);
+    later(() => pop.classList.add('out'), 1900);
+    // 2) then the result screen
+    later(() => { pop.remove(); showResult(time, isBest, prevBest); }, 2400);
   }
 
-  function showWin(time, record, prev) {
-    sound.win();
+  function showResult(time, isBest, prevBest) {
     layer.append(h('div', { class: 'win' }, confetti(), h('div', { class: 'win-card' },
-      h('div', { class: 'win-trophy' }, '🏆'),
-      h('div', { class: 'win-avatars' }, h('div', { class: 'win-av' }, h('span', { class: 'crown' }, '👑'), avatarEl(player, 92), h('div', { class: 'win-name' }, player.name))),
-      h('h2', { class: 'win-title' }, '🎉 Well done!'),
-      h('div', { class: 'win-stats' },
-        h('span', { class: 'stat-chip big' }, '👣', String(moves)),
-        h('span', { class: 'stat-chip big' }, '⏱️', fmtTime(time)),
-        h('span', { class: 'stat-chip big' }, LEVELS[cfg.level].icon)),
-      record ? h('div', { class: 'win-time record' }, '🥇 New record!')
-        : prev ? h('div', { class: 'win-time' }, h('span', { class: 'muted' }, `🥇 ${fmtTime(prev.time)}`)) : null,
+      h('div', { class: 'win-av' }, avatarEl(player, 72), h('div', { class: 'win-name' }, player.name)),
+      h('h2', { class: 'win-title' }, 'Completed!'),
+      h('div', { class: 'win-bigtime' }, ico('timer'), fmtTime(time)),
+      isBest ? h('div', { class: 'badge-best lg' }, ico('star'), 'New Best!')
+        : prevBest != null ? h('div', { class: 'muted' }, `Best: ${fmtTime(prevBest)}`) : null,
+      h('div', { class: 'win-meta' },
+        d.mode ? h('span', { class: 'pill' }, ico(d.modeIcon), d.modeLabel) : null,
+        h('span', { class: 'pill' }, ico(LEVELS[cfg.level].icon), LEVELS[cfg.level].label)),
       h('div', { class: 'win-actions' },
         h('div', { class: 'row' },
-          btn('🔁', 'Play again', () => newGame(), 'btn-green btn-big'),
-          btn('⏭️', 'Next level', () => nextLevel(), 'btn-yellow btn-big')),
+          btn('refresh', 'Play again', () => newGame(), 'btn-primary btn-lg'),
+          btn('next', 'Next level', () => nextLevel(), 'btn-secondary btn-lg')),
         h('div', { class: 'row' },
-          btn('⚙️', 'Menu', () => router.back(), 'btn-blue'),
-          btn('🏠', 'Home', () => router.home(), 'btn-purple'))))));
+          btn('trophy', 'History', () => router.go('history', { gameId: def.id }), 'btn-secondary'),
+          btn('arrow-left', 'Menu', () => router.back(), 'btn-secondary'),
+          btn('home', 'Home', () => router.home(), 'btn-secondary'))))));
   }
 
   return {
     el,
     onShow() {
       ro.observe(stage);
-      if (!shown) { shown = true; newGame(); }
+      document.addEventListener('visibilitychange', onVisibility);
+      clearInterval(tickInt);
+      tickInt = setInterval(tick, 200);
+      if (!shown) { shown = true; newGame(); } else run();
     },
+    onHide() { halt(); clearInterval(tickInt); },
     async onBack() {
       if (finished || !started) return true;
-      return confirmDialog({ icon: '🚪', title: 'Quit game?', yes: 'Quit', yesIcon: '🚪', no: 'Keep playing', noIcon: '▶️', danger: true });
+      dialogPause = true;
+      halt();
+      const quit = await confirmDialog({ icon: 'logout', title: 'Quit game?', yes: 'Quit', yesIcon: 'logout', no: 'Keep playing', noIcon: 'play', danger: true });
+      dialogPause = false;
+      if (!quit) run();
+      return quit;
     },
     onLeave() {
       token++;
       timers.forEach(clearTimeout);
-      clearInterval(timerInt);
+      clearInterval(tickInt);
+      document.removeEventListener('visibilitychange', onVisibility);
       game?.destroy?.();
       ro.disconnect();
     },
