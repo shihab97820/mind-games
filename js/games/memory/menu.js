@@ -4,7 +4,7 @@ import { router } from '../../core/router.js';
 import { h, fill, btn, ico, iconBtn, avatarEl, topbar, toast, alertDialog, segToggle } from '../../core/ui.js';
 import { store, GUEST } from '../../core/store.js';
 import { sound } from '../../core/sound.js';
-import { openPlayerEditor } from '../../screens/players.js';
+import { openPlayerEditor, playerTile, whoIsPlayingTitle } from '../../screens/players.js';
 import { MODES, LEVELS, currentTheme, plannedCards } from './themes.js';
 
 export function modeToggle(onChange) {
@@ -42,14 +42,7 @@ export function memoryMenu() {
 
     const tile = (p) => {
       const order = sel.indexOf(p.id);
-      return h('button', {
-        type: 'button',
-        class: 'player-tile' + (order >= 0 ? ' on' : ''),
-        style: `--pc:${p.color}`,
-        'aria-pressed': String(order >= 0),
-        onclick: () => { sound.tap(); toggle(p.id); },
-      }, avatarEl(p, 56), h('span', { class: 'pt-name' }, p.name),
-      order >= 0 ? h('span', { class: 'pt-badge' }, String(order + 1)) : null);
+      return playerTile(p, { on: order >= 0, badge: String(order + 1), onSelect: () => toggle(p.id), onChange: render });
     };
     const chip = (icon, text, off = false) => h('button', { type: 'button', class: 'sum-chip' + (off ? ' off' : ''), onclick: openSettings }, ico(icon), text);
 
@@ -62,7 +55,7 @@ export function memoryMenu() {
         ],
       }),
       h('div', { class: 'content' },
-        h('h3', { class: 'section-title' }, ico('users'), 'Who is playing?'),
+        whoIsPlayingTitle(),
         h('div', { class: 'player-grid' },
           players.map(tile),
           tile(GUEST),

@@ -2,10 +2,11 @@
 import { h, fill, btn, ico, iconBtn, avatarEl, topbar, openDialog, confirmDialog, filePicker, resizeImage, toast } from '../core/ui.js';
 import { store, AVATARS, PLAYER_COLORS } from '../core/store.js';
 import { sound } from '../core/sound.js';
+import { router } from '../core/router.js';
 
 let previewV = 0;
 
-/** Opens the add/edit player form. Resolves with the saved player, or null when cancelled. */
+/** Opens the add/edit player form. Resolves with the saved player, 'deleted', or null when cancelled. */
 export async function openPlayerEditor(existing = null) {
   const count = (await store.players()).length;
   return new Promise((resolve) => {
@@ -55,6 +56,13 @@ export async function openPlayerEditor(existing = null) {
       d.close(p);
     }
 
+    async function remove() {
+      if (await confirmDialog({ icon: 'trash', title: `Delete ${existing.name}?`, yes: 'Delete', yesIcon: 'trash', danger: true })) {
+        await store.deletePlayer(existing.id);
+        d.close('deleted');
+      }
+    }
+
     const d = openDialog(h('div', { class: 'editor' },
       h('h2', { class: 'dialog-title' }, ico(existing ? 'pencil' : 'user-plus'), existing ? 'Edit player' : 'Add player'),
       preview,
@@ -63,10 +71,40 @@ export async function openPlayerEditor(existing = null) {
         h('span', { class: 'field-hint' }, ico('camera'), 'Tap the camera to use your own photo')),
       h('div', { class: 'confirm-actions' },
         btn('x', 'Cancel', () => d.close(null), 'btn-secondary'),
-        btn('check', 'Save', save, 'btn-primary'))),
+        btn('check', 'Save', save, 'btn-primary')),
+      existing ? btn('trash', 'Delete player', remove, 'btn-danger-outline editor-delete') : null),
     { onClose: (r) => resolve(r || null), dismissable: false });
     draw();
   });
+}
+
+/**
+ * A player in the "Who is playing?" grid: tap to choose, pencil to edit or delete.
+ * badge: text/icon shown in the corner when chosen. onChange: called after an edit or delete.
+ */
+export function playerTile(p, { on = false, badge = null, onSelect, onChange }) {
+  return h('div', { class: 'pt-wrap' },
+    h('button', {
+      type: 'button',
+      class: 'player-tile' + (on ? ' on' : ''),
+      style: `--pc:${p.color}`,
+      'aria-pressed': String(on),
+      onclick: () => { sound.tap(); onSelect(); },
+    }, avatarEl(p, 56), h('span', { class: 'pt-name' }, p.name), on && badge != null ? h('span', { class: 'pt-badge' }, ico(badge)) : null),
+    p.guest ? null : h('button', {
+      type: 'button',
+      class: 'pt-edit',
+      'aria-label': `Edit ${p.name}`,
+      title: `Edit ${p.name}`,
+      onclick: async () => { sound.tap(); if (await openPlayerEditor(p)) onChange?.(); },
+    }, ico('pencil')));
+}
+
+/** "Who is playing?" heading with a Manage button. */
+export function whoIsPlayingTitle() {
+  return h('div', { class: 'section-head' },
+    h('h3', { class: 'section-title' }, ico('users'), 'Who is playing?'),
+    btn('pencil', 'Manage', () => router.go('players'), 'btn-secondary btn-sm'));
 }
 
 export function playersScreen() {

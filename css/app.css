@@ -246,6 +246,18 @@ svg.i { width: 20px; height: 20px; flex: none; display: block; }
 .sum-chip .emo { font-size: 16px; }
 .sum-chip.off { color: var(--muted); }
 .sum-chip.off svg.i { color: var(--muted); }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.section-head .section-title { margin: 0; }
+.btn-sm { min-height: 44px; padding: 0 12px; font-size: 14px; }
+.pt-wrap { position: relative; display: flex; }
+.pt-wrap > .player-tile { flex: 1; min-width: 0; }
+.pt-edit {
+  position: absolute; top: 2px; left: 2px; width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center; border: none; background: none; color: var(--primary);
+}
+.pt-edit svg.i { width: 32px; height: 32px; padding: 7px; border-radius: 50%; background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--primary) 45%, var(--border)); box-shadow: var(--shadow); }
+.pt-edit:hover svg.i, .pt-edit:active svg.i { background: var(--primary); color: #fff; border-color: var(--primary); }
+.editor-delete { align-self: center; }
 .play-row { display: flex; justify-content: center; padding: 10px 0; }
 
 /* ===== settings ===== */

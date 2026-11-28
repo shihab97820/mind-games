@@ -16,7 +16,7 @@ import { router } from '../../core/router.js';
 import { h, fill, btn, ico, iconBtn, avatarEl, topbar, confirmDialog, openDialog, segToggle, choice, switchRow, panel } from '../../core/ui.js';
 import { store, GUEST } from '../../core/store.js';
 import { sound } from '../../core/sound.js';
-import { openPlayerEditor } from '../../screens/players.js';
+import { openPlayerEditor, playerTile, whoIsPlayingTitle } from '../../screens/players.js';
 
 export const LEVELS = {
   easy: { icon: 'level-1', label: 'Easy' },
@@ -86,13 +86,7 @@ export function puzzleMenu(def) {
     const sel = (await currentPlayer()).id;
     const s = store.settings;
     const pick = (id) => { store.save({ puzzlePlayer: id }); render(); };
-    const tile = (p) => h('button', {
-      type: 'button',
-      class: 'player-tile' + (p.id === sel ? ' on' : ''),
-      style: `--pc:${p.color}`,
-      'aria-pressed': String(p.id === sel),
-      onclick: () => { sound.tap(); pick(p.id); },
-    }, avatarEl(p, 56), h('span', { class: 'pt-name' }, p.name), p.id === sel ? h('span', { class: 'pt-badge' }, ico('check')) : null);
+    const tile = (p) => playerTile(p, { on: p.id === sel, badge: 'check', onSelect: () => pick(p.id), onChange: render });
 
     const extra = d.settings ? await d.settings({ cfg, set: (patch) => { setCfg(d, patch); render(); } }) : null;
 
@@ -106,7 +100,7 @@ export function puzzleMenu(def) {
       }),
       h('div', { class: 'content' },
         h('div', { class: 'how' }, d.how.map(([i, t]) => h('span', { class: 'how-chip' }, ico(i), t))),
-        h('h3', { class: 'section-title' }, ico('users'), 'Who is playing?'),
+        whoIsPlayingTitle(),
         h('div', { class: 'player-grid' },
           players.map(tile),
           tile(GUEST),
