@@ -2,7 +2,7 @@
 // BUILD is stamped automatically by the GitHub Pages workflow on each deploy,
 // so every deploy produces a new service worker and shows "Update available".
 // If you deploy some other way, change VERSION by hand.
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const BUILD = 'dev';
 const CACHE = `mind-games-${VERSION}-${BUILD}`;
 const RUNTIME = 'mind-games-runtime';
@@ -12,6 +12,7 @@ const ASSETS = [
   'index.html',
   'manifest.webmanifest',
   'css/app.css',
+  'css/games.css',
   'js/main.js',
   'js/core/db.js',
   'js/core/router.js',
@@ -30,6 +31,13 @@ const ASSETS = [
   'js/games/memory/settings.js',
   'js/games/memory/game.js',
   'js/games/memory/themes.js',
+  'js/games/common/shell.js',
+  'js/games/common/pictures.js',
+  'js/games/colorpath.js',
+  'js/games/onestroke.js',
+  'js/games/jigsaw.js',
+  'js/games/slide.js',
+  'js/games/lights.js',
   'icons/favicon-32.png',
   'icons/apple-touch-icon.png',
   'icons/icon-48.png',

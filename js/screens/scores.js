@@ -3,10 +3,26 @@ import { h, fill, btn, avatarEl, topbar, confirmDialog } from '../core/ui.js';
 import { store } from '../core/store.js';
 import { MODES, getTheme } from '../games/memory/themes.js';
 import { fmtTime } from '../games/memory/game.js';
+import { gameInfo } from '../games/registry.js';
+import { LEVELS } from '../games/common/shell.js';
 
 const dateStr = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
+const isPuzzle = (r) => r.game && r.game !== 'memory';
+
+function puzzleRow(r) {
+  const g = gameInfo(r.game);
+  return h('li', { class: 'hist-row' + (r.won ? ' won' : '') },
+    h('span', { class: 'hist-date' }, '📅 ' + dateStr(r.date)),
+    h('span', { title: g?.name }, g?.icon || '🎮'),
+    h('span', { title: LEVELS[r.level]?.label }, LEVELS[r.level]?.icon || ''),
+    h('span', {}, '👣' + r.moves),
+    r.time ? h('span', {}, '⏱️' + fmtTime(r.time)) : null,
+    r.won ? h('span', { class: 'hist-win' }, '🏆') : null);
+}
+
 function historyRow(r) {
+  if (isPuzzle(r)) return puzzleRow(r);
   const theme = getTheme(r.mode, r.theme);
   return h('li', { class: 'hist-row' + (r.won ? ' won' : '') },
     h('span', { class: 'hist-date' }, '📅 ' + dateStr(r.date)),
@@ -59,8 +75,14 @@ export function scoresScreen() {
       })),
       bests.length ? h('div', { class: 'panel' },
         h('h3', { class: 'section-title' }, '⏱️ Best times'),
-        h('ul', { class: 'records' }, bests.sort((a, b) => a.cards - b.cards).map((b) => {
+        h('ul', { class: 'records' }, bests.sort((a, b) => (a.game || 'memory').localeCompare(b.game || 'memory') || (a.cards || 0) - (b.cards || 0)).map((b) => {
           const p = players.find((x) => x.id === b.playerId) || { name: b.name, avatar: b.avatar || '🙂', color: '#cbd5e1' };
+          if (isPuzzle(b)) {
+            const g = gameInfo(b.game);
+            return h('li', { class: 'record-row' },
+              h('span', { title: g?.name }, g?.icon || '🎮'), h('span', {}, LEVELS[b.level]?.icon || ''),
+              h('b', {}, '⏱️ ' + fmtTime(b.time)), avatarEl(p, 36), h('span', { class: 'nm' }, p.name));
+          }
           const theme = getTheme(b.mode, b.theme);
           return h('li', { class: 'record-row' },
             h('span', {}, MODES[b.mode]?.icon), h('span', {}, theme.icon), h('span', {}, '🃏' + b.cards),

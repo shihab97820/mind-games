@@ -144,7 +144,7 @@ noscript { display: block; padding: 2rem; font-size: 1.4rem; text-align: center;
 
 /* ===== home ===== */
 .home-screen { align-items: center; }
-.home-top { align-self: stretch; display: flex; justify-content: flex-end; padding: 12px 14px 0; }
+.home-top { align-self: stretch; display: flex; justify-content: space-between; padding: 12px 14px 0; }
 .home-head { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 4px 16px 18px; flex-wrap: wrap; }
 .home-logo { width: 96px; height: 96px; border-radius: 26px; box-shadow: 0 0 0 4px #fff, 0 10px 28px rgba(250, 204, 21, .55); animation: bob 2.4s ease-in-out infinite; }
 .game-list { width: 100%; max-width: 760px; padding: 0 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
