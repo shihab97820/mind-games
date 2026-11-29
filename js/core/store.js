@@ -35,6 +35,7 @@ export const store = {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch { /* ignore */ }
     await db.open();
     await this.migrate();
+    this.migrateV3();
   },
 
   /** One-time upgrade of saved data to the per-game history layout (nothing is deleted). */
@@ -58,6 +59,22 @@ export const store = {
     if (games.jigsaw && !games['puzzle:jigsaw']) games['puzzle:jigsaw'] = games.jigsaw;
     if (games.slide && !games['puzzle:slide']) games['puzzle:slide'] = games.slide;
     this.save({ games });
+    try { localStorage.setItem(FLAG, '1'); } catch { /* ignore */ }
+  },
+
+  /** v3: Memory is Sequence-only, Slide is picture-only, Jigsaw / Color Path / One Stroke lost some levels. */
+  migrateV3() {
+    const FLAG = 'mg.migrated.v3';
+    try { if (localStorage.getItem(FLAG)) return; } catch { return; }
+    const games = { ...(this.settings.games || {}) };
+    if (games['puzzle:slide']?.kind === 'numbers') games['puzzle:slide'] = { ...games['puzzle:slide'], kind: 'picture' };
+    for (const k of ['colorpath', 'onestroke:solo', 'onestroke:versus']) {
+      if (games[k]?.level === 'easy') games[k] = { ...games[k], level: 'medium' };
+    }
+    if (games.onestroke && !games['onestroke:solo']) games['onestroke:solo'] = { level: games.onestroke.level === 'hard' ? 'hard' : 'medium' };
+    const patch = { games, mode: 'sequence' };
+    if (this.settings.peekSecs == null) patch.peekSecs = 3;
+    this.save(patch);
     try { localStorage.setItem(FLAG, '1'); } catch { /* ignore */ }
   },
 

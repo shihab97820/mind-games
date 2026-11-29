@@ -1,27 +1,22 @@
-// Card themes for the memory game. To add a theme, add an object to PAIR_THEMES or SEQ_THEMES.
-//   Pair theme:     { id, icon, label, maxPairs(): Promise<number>, pairDeck(pairs): Promise<Card[]> }
-//   Sequence theme: { id, icon, label, max, seqDeck(n): Card[] }
-//   Card: { key, html, sound?, isSound?, matchedHtml? } — two cards match when their keys are equal.
+// Memory Cards (Sequence): card faces, options and limits.
+// To add a theme, add an object to SEQ_THEMES: { id, icon, label, seqDeck(n) -> [{ key, html }] }.
 import { store } from '../../core/store.js';
 
+export const CARD_CHIPS = [6, 10, 15, 20, 30, 40];
+export const CARDS_MIN = 3;
+export const CARDS_MAX = 60;
+export const PREVIEW_CHIPS = [1, 2, 3, 5, 10];
+export const PREVIEW_MIN = 1;
+export const PREVIEW_MAX = 60;
+
+export const clampCards = (n) => Math.max(CARDS_MIN, Math.min(CARDS_MAX, Math.round(Number(n) || 10)));
+export const clampPreview = (n) => Math.max(PREVIEW_MIN, Math.min(PREVIEW_MAX, Math.round(Number(n) || 3)));
+
+// Only used to label old results in History (Pair mode was removed).
 export const MODES = {
   pair: { icon: 'm-pair', label: 'Pairs' },
   sequence: { icon: 'm-sequence', label: 'Sequence' },
 };
-
-export const LEVELS = {
-  easy: { icon: 'level-1', label: 'Easy', flipBack: 1600, cards: 10 },
-  medium: { icon: 'level-2', label: 'Medium', flipBack: 1000, cards: 20 },
-  hard: { icon: 'level-3', label: 'Hard', flipBack: 600, cards: 30 },
-};
-
-export const CARD_OPTIONS = {
-  pair: [6, 10, 16, 20, 30, 40],
-  sequence: [6, 10, 15, 20, 30, 40],
-};
-
-/** Pair games need an even number of cards. */
-export const effectiveCards = (mode, n) => (mode === 'pair' && n % 2 ? n + 1 : n);
 
 export function shuffle(arr) {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -30,22 +25,10 @@ export function shuffle(arr) {
   }
   return arr;
 }
-const pick = (arr, n) => shuffle([...arr]).slice(0, n);
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
 const PALETTE = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#e11d48'];
-
-const ANIMALS = ['🐶', '🐱', '🐮', '🐷', '🐸', '🐵', '🦁', '🐯', '🐰', '🐻', '🐼', '🐨', '🐔', '🦆', '🐴', '🐘', '🦒', '🐢', '🐟', '🦋'];
-const FRUITS = ['🍎', '🍌', '🍇', '🍉', '🍓', '🍒', '🍍', '🥭', '🍑', '🍐', '🍋', '🥝', '🍊', '🥥', '🍈', '🍏', '🥑', '🍅', '🥕', '🌽'];
-const FACES = ['😀', '😂', '😍', '😎', '😢', '😡', '😱', '😴', '🤔', '😜', '🥳', '😇', '🤢', '🤠', '😭', '😘', '🙄', '😮', '🤗', '😬'];
-const COLOURS = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#92400e', '#111827', '#f8fafc',
-  '#9ca3af', '#7dd3fc', '#a3e635', '#166534', '#1e3a8a', '#7f1d1d', '#fbcfe8', '#14b8a6', '#d6b98c', '#c026d3'];
-export const SOUND_ANIMALS = [['cow', '🐮'], ['cat', '🐱'], ['dog', '🐶'], ['rooster', '🐓'], ['duck', '🦆'], ['sheep', '🐑'],
-  ['frog', '🐸'], ['bird', '🐦'], ['horse', '🐴'], ['pig', '🐷'], ['lion', '🦁'], ['owl', '🦉'], ['bee', '🐝'], ['mouse', '🐭'], ['elephant', '🐘']];
-
-const emojiHtml = (e) => `<span class="emoji">${e}</span>`;
-const numberHtml = (n) => `<span class="num ${n > 9 ? 'd2' : ''}" style="color:${PALETTE[(n - 1) % PALETTE.length]}">${n}</span>`;
-const colourHtml = (c) => `<span class="blob" style="background:${c}"></span>`;
+const numberHtml = (n) => `<span class="num ${n > 99 ? 'd3' : n > 9 ? 'd2' : ''}" style="color:${PALETTE[(n - 1) % PALETTE.length]}">${n}</span>`;
 
 const DICE = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
@@ -62,7 +45,7 @@ export function dotsHtml(n) {
   } else {
     const cols = 5, rows = Math.ceil(n / cols);
     const cell = Math.min((W - 8) / cols, (H - 8) / (rows + (rows > 2 ? Math.floor((rows - 1) / 2) * 0.35 : 0)));
-    const gapRows = (r) => Math.floor(r / 2) * cell * 0.35; // little gap after every ten
+    const gapRows = (r) => Math.floor(r / 2) * cell * 0.35;
     const totalH = rows * cell + gapRows(rows - 1);
     const y0 = (H - totalH) / 2 + cell / 2;
     const x0 = (W - cols * cell) / 2 + cell / 2;
@@ -75,68 +58,31 @@ export function dotsHtml(n) {
   return `<svg class="dots" viewBox="0 0 ${W} ${H}" aria-hidden="true">${dots}</svg>`;
 }
 
-const simpleTheme = (id, icon, label, items) => ({
-  id, icon, label,
-  async maxPairs() { return items.length; },
-  async pairDeck(pairs) { return pick(items, pairs).flatMap((it) => [{ ...it }, { ...it }]); },
-});
-
-export const PAIR_THEMES = [
-  simpleTheme('animals', '🐶', 'Animals', ANIMALS.map((e) => ({ key: e, html: emojiHtml(e) }))),
-  simpleTheme('fruits', '🍎', 'Fruits', FRUITS.map((e) => ({ key: e, html: emojiHtml(e) }))),
-  simpleTheme('faces', '😀', 'Faces', FACES.map((e) => ({ key: e, html: emojiHtml(e) }))),
-  simpleTheme('colours', '🎨', 'Colours', COLOURS.map((c) => ({ key: c, html: colourHtml(c) }))),
-  simpleTheme('numbers', '1️⃣', 'Numbers', range(20).map((n) => ({ key: n, html: numberHtml(n) }))),
-  simpleTheme('dots', '🎲', 'Dots', range(20).map((n) => ({ key: n, html: dotsHtml(n) }))),
-  {
-    id: 'sounds', icon: '🔊', label: 'Picture + sound',
-    async maxPairs() { return SOUND_ANIMALS.length; },
-    async pairDeck(pairs) {
-      return pick(SOUND_ANIMALS, pairs).flatMap(([snd, e]) => [
-        { key: snd, sound: snd, html: emojiHtml(e) },
-        { key: snd, sound: snd, isSound: true, html: '<span class="snd">🔊</span>',
-          matchedHtml: `<span class="snd">🔊</span><span class="snd-mini">${e}</span>` },
-      ]);
-    },
-  },
-  {
-    id: 'photos', icon: '🖼️', label: 'Family photos',
-    async maxPairs() { return (await store.photos()).length; },
-    async pairDeck(pairs) {
-      const photos = pick(await store.photos(), pairs);
-      return photos.flatMap((p) => {
-        const card = { key: p.id, html: `<img class="photo" src="${store.blobUrl('photo:' + p.id, p.blob)}" alt="">` };
-        return [card, { ...card }];
-      });
-    },
-  },
-];
-
 export const SEQ_THEMES = [
-  { id: 'numbers', icon: '1️⃣', label: 'Numbers', max: 40, seqDeck: (n) => range(n).map((i) => ({ key: i, html: numberHtml(i) })) },
-  { id: 'dots', icon: '🎲', label: 'Dots', max: 40, seqDeck: (n) => range(n).map((i) => ({ key: i, html: dotsHtml(i) })) },
+  { id: 'numbers', icon: '1️⃣', label: 'Numbers', seqDeck: (n) => range(n).map((i) => ({ key: i, html: numberHtml(i) })) },
+  { id: 'dots', icon: '🎲', label: 'Dots', seqDeck: (n) => range(n).map((i) => ({ key: i, html: dotsHtml(i) })) },
 ];
 
-export const themesFor = (mode) => (mode === 'pair' ? PAIR_THEMES : SEQ_THEMES);
+export const getTheme = (id) => SEQ_THEMES.find((t) => t.id === id) || SEQ_THEMES[0];
+export const currentTheme = () => getTheme(store.settings.seqTheme);
 
-export function getTheme(mode, id) {
-  const list = themesFor(mode);
-  return list.find((t) => t.id === id) || list[0];
+// Labels for old Pair-mode themes that may still appear in History.
+const OLD_THEMES = { animals: ['🐶', 'Animals'], fruits: ['🍎', 'Fruits'], faces: ['😀', 'Faces'], colours: ['🎨', 'Colours'], sounds: ['🔊', 'Picture + sound'], photos: ['🖼️', 'Family photos'] };
+export function themeInfo(id) {
+  const t = SEQ_THEMES.find((x) => x.id === id);
+  if (t) return { icon: t.icon, label: t.label };
+  const o = OLD_THEMES[id];
+  return o ? { icon: o[0], label: o[1] } : { icon: 'cards', label: 'Cards' };
 }
 
-export function currentTheme() {
+/** Memory Cards settings with safe values. */
+export function memorySettings() {
   const s = store.settings;
-  return getTheme(s.mode, s.mode === 'pair' ? s.pairTheme : s.seqTheme);
-}
-
-export async function maxCards(mode, theme) {
-  return mode === 'pair' ? (await theme.maxPairs()) * 2 : theme.max;
-}
-
-/** Number of cards the next game will really use (after theme limits). */
-export async function plannedCards() {
-  const s = store.settings;
-  const theme = currentTheme();
-  const max = await maxCards(s.mode, theme);
-  return { wanted: effectiveCards(s.mode, s.cards), max, total: Math.min(effectiveCards(s.mode, s.cards), max) };
+  return {
+    theme: getTheme(s.seqTheme),
+    cards: clampCards(s.cards),
+    peek: s.peek !== false,
+    peekSecs: clampPreview(s.peekSecs ?? 3),
+    timer: !!s.timer,
+  };
 }

@@ -116,11 +116,7 @@ export function avatarEl(p, size = 56) {
 }
 
 export function brandTitle(cls = '') {
-  const colors = ['#ff5757', '#ff9f1c', '#ffd60a', '#2ec4b6', '#3a86ff', '#8338ec', '#ff006e'];
-  return h('h1', { class: 'brand ' + cls, 'aria-label': 'Mind Games' },
-    [...'Mind Games'].map((ch, i) => (ch === ' '
-      ? h('span', { class: 'sp' }, ' ')
-      : h('span', { style: `color:${colors[i % colors.length]};--i:${i}` }, ch))));
+  return h('h1', { class: 'brand ' + cls }, h('span', { class: 'brand-a' }, 'Mind'), ' ', h('span', { class: 'brand-b' }, 'Games'));
 }
 
 export function topbar(title, { back = true, right = [] } = {}) {

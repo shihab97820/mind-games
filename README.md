@@ -5,17 +5,18 @@ Everything is stored on the device. There are no ads and no tracking.
 
 Games (open them from the home screen or the ⋮ menu at the top left):
 
-- **Memory Cards** (1+ players) with two modes, switched at the top right:
-  - **Pairs**: find matching pairs. Themes: Animals, Fruits, Faces, Colours, Numbers, Dots, Picture + sound, Family photos.
-  - **Sequence**: flip the numbers in order 1, 2, 3… Themes: Numbers, Dots.
-- **Puzzle** (timed, one player) with two modes, switched at the top right:
-  - **Jigsaw**: drag picture pieces into place (4 to 36 pieces, built-in pictures or your own photos).
-  - **Slide**: slide numbered or picture tiles back into order (3×3, 4×4, 5×5).
-- **Color Path** (timed): join same-coloured dots without crossing lines, dots or blocked cells.
-- **One Stroke** (timed): draw a shape in one line without going over a line twice.
+- **Memory Cards** (1+ players, Sequence): flip the shuffled cards in order 1, 2, 3… A wrong card closes them all
+  and passes the turn. Numbers or Dots, any number of cards (3–60), optional start preview (1–60 s), timer challenge.
+- **Puzzle** (timed, one player), switched at the top right:
+  - **Jigsaw**: drag picture pieces into place. 4–100 pieces; rows × columns fit the picture's shape.
+  - **Slide**: slide picture tiles back into order (3×3, 4×4, 5×5).
+- **Color Path** (timed): join same-coloured dots; lines can't cross; star cells must be crossed by their own colour.
+  Medium (7×7) and Hard (9×9 / 10×10) with endless levels. Boards are generated and checked to be solvable and not
+  solvable by a simple shortest-route strategy. Undo, Restart, Hint (+15 s).
+- **One Stroke** (timed): draw each shape in one line. 40 s per shape, 3 lives. Solo or Versus (2–4 players).
 
-Each game has its own **History** (trophy icon): recent games, each player's best time / wins, and "New Best!" marks.
-Players are managed from the people icon at the top right of the home screen.
+Each game has its own **History** (trophy icon): recent games, best records and "New Best!" marks.
+Players are managed from the people icon at the top right of the home screen (or "Manage" on any start screen).
 
 ## Run locally
 

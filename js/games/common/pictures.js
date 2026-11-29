@@ -1,6 +1,6 @@
-// Pictures for Photo Puzzle and Slide Puzzle: built-in pictures (drawn on a canvas with emoji,
+// Pictures for Puzzle (Jigsaw and Slide): built-in pictures (drawn on a canvas with emoji,
 // so they need no image files) plus the family photos already stored by the memory game.
-import { h, btn, ico, toast, filePicker, resizeImage, panel } from '../../core/ui.js';
+import { h, btn, ico, toast, filePicker, resizeImage, panel, confirmDialog } from '../../core/ui.js';
 import { store } from '../../core/store.js';
 import { sound } from '../../core/sound.js';
 
@@ -112,7 +112,37 @@ export async function squareUrl(src, size = 720) {
   return url;
 }
 
-/** Settings panel to choose a picture (built-in, family photo, or add a new photo). */
+const fitCache = new Map();
+/** The picture at its own shape (longest side ≤ max), as { url, w, h }. */
+export async function fitImage(src, max = 1000) {
+  if (fitCache.has(src)) return fitCache.get(src);
+  const img = await loadImg(await pictureUrl(src));
+  const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * k);
+  c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const out = { url: c.toDataURL('image/jpeg', 0.9), w: c.width, h: c.height };
+  fitCache.set(src, out);
+  return out;
+}
+
+export const DEFAULT_PICTURE = 'builtin:farm';
+
+/** Removes an added photo from the device and points any setting that used it back to a built-in picture. */
+async function removeAddedPhoto(id) {
+  const src = 'photo:' + id;
+  await store.deletePhoto(id);
+  squareCache.delete(src);
+  fitCache.delete(src);
+  const games = { ...(store.settings.games || {}) };
+  for (const [k, cfg] of Object.entries(games)) {
+    if (cfg && cfg.picture === src) games[k] = { ...cfg, picture: DEFAULT_PICTURE };
+  }
+  store.save({ games });
+}
+
+/** Settings panel to choose a picture (built-in, my photo, or add a new photo). Added photos get an X. */
 export async function picturePanel(value, onPick) {
   const photos = await store.photos();
   const picker = filePicker({
@@ -125,17 +155,31 @@ export async function picturePanel(value, onPick) {
       } catch { toast('alert', 'Could not add photo'); }
     },
   });
-  const thumb = (src, url, label) => h('button', {
-    type: 'button',
-    class: 'pic-pick' + (value === src ? ' on' : ''),
-    'aria-label': label,
-    title: label,
-    onclick: () => { sound.tap(); onPick(src); },
-  }, h('img', { src: url, alt: '' }), value === src ? h('span', { class: 'tick' }, ico('check')) : null);
+  const thumb = (src, url, label, photoId = null) => h('div', { class: 'pic-wrap' },
+    h('button', {
+      type: 'button',
+      class: 'pic-pick' + (value === src ? ' on' : ''),
+      'aria-label': label,
+      title: label,
+      onclick: () => { sound.tap(); onPick(src); },
+    }, h('img', { src: url, alt: '' }), value === src ? h('span', { class: 'tick' }, ico('check')) : null),
+    photoId ? h('button', {
+      type: 'button',
+      class: 'photo-x',
+      'aria-label': 'Remove photo',
+      title: 'Remove photo',
+      onclick: async () => {
+        sound.tap();
+        if (!await confirmDialog({ icon: 'trash', title: 'Remove this photo?', yes: 'Remove', yesIcon: 'trash', danger: true })) return;
+        await removeAddedPhoto(photoId);
+        toast('check-circle', 'Photo removed');
+        onPick(value === src ? DEFAULT_PICTURE : value);
+      },
+    }, ico('x')) : null);
 
   return panel('image', 'Picture',
     h('div', { class: 'pic-grid' },
       BUILTIN.map((b) => thumb('builtin:' + b.id, builtinUrl(b.id, 240), b.label)),
-      photos.map((p) => thumb('photo:' + p.id, store.blobUrl('photo:' + p.id, p.blob), 'Photo'))),
+      photos.map((p) => thumb('photo:' + p.id, store.blobUrl('photo:' + p.id, p.blob), 'My photo', p.id))),
     h('div', { class: 'row' }, picker, btn('camera', 'Use my photo', () => picker.click(), 'btn-secondary')));
 }

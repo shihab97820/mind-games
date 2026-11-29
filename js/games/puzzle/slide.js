@@ -1,8 +1,9 @@
-// Puzzle → Slide mode: tiles in a grid with one gap. Tap a tile in the gap's row or column to
-// slide it. Shuffles are made by random legal moves from the solved board, so they are always solvable.
+// Puzzle → Slide mode: picture tiles in a grid with one gap. Tap a tile in the gap's row or column
+// to slide it. Shuffles are made by random legal moves from the solved board, so they are always solvable.
+// (The old "Numbers" tiles were removed; a saved "numbers" setting simply shows a picture now.)
 import { h } from '../../core/ui.js';
 import { sound } from '../../core/sound.js';
-import { rand, panel, choice } from '../common/shell.js';
+import { rand } from '../common/shell.js';
 import { picturePanel, squareUrl } from '../common/pictures.js';
 
 const SIZES = { easy: 3, medium: 4, hard: 5 };
@@ -12,23 +13,20 @@ export default {
   label: 'Slide',
   icon: 'm-slide',
   how: [['hand', 'Tap a tile next to the gap'], ['m-slide', 'Put the tiles back in order'], ['timer', 'Be quick!']],
-  defaults: { level: 'easy', kind: 'numbers', picture: 'builtin:farm' },
-  variant: (cfg) => cfg.kind,
+  defaults: { level: 'easy', kind: 'picture', picture: 'builtin:farm' },
+  variant: () => 'picture',
+  record: { kind: 'time', key: (r) => `slide|${r.level}`, label: (r) => ({ easy: '3x3', medium: '4x4', hard: '5x5' }[r.level] || '') },
 
   async settings({ cfg, set }) {
-    return [
-      panel('m-slide', 'Tiles', h('div', { class: 'choice-grid two' },
-        choice({ icon: '1️⃣', label: 'Numbers', on: cfg.kind === 'numbers', onClick: () => set({ kind: 'numbers' }) }),
-        choice({ icon: 'image', label: 'Picture', on: cfg.kind === 'picture', onClick: () => set({ kind: 'picture' }) }))),
-      cfg.kind === 'picture' ? await picturePanel(cfg.picture, (src) => set({ picture: src })) : null,
-    ];
+    return [await picturePanel(cfg.picture, (src) => set({ picture: src, kind: 'picture' }))];
   },
 
   async start(ctx) {
     const n = SIZES[ctx.level] || 3;
     const N = n * n;
-    const pic = ctx.cfg.kind === 'picture' ? await squareUrl(ctx.cfg.picture) : null;
-    if (pic) ctx.preview(pic);
+    const pic = await squareUrl(ctx.cfg.picture);
+    ctx.preview(pic);
+    ctx.info(`${n} x ${n}`);
 
     // board[pos] = tile number (0..N-2), or -1 for the gap
     const board = [...Array(N).keys()].map((i) => (i === N - 1 ? -1 : i));

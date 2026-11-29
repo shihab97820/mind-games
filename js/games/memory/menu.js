@@ -1,19 +1,16 @@
-// Memory game start screen: mode toggle, History and Settings (top right), who is playing,
-// a summary of the current settings, and the Play button.
+// Memory Cards start screen: History + Settings (top right), who is playing, a read-only summary
+// of the current settings, and the Play button. Settings open only from the gear icon.
 import { router } from '../../core/router.js';
-import { h, fill, btn, ico, iconBtn, avatarEl, topbar, toast, alertDialog, segToggle } from '../../core/ui.js';
+import { h, fill, btn, ico, iconBtn, topbar, toast } from '../../core/ui.js';
 import { store, GUEST } from '../../core/store.js';
 import { sound } from '../../core/sound.js';
 import { openPlayerEditor, playerTile, whoIsPlayingTitle } from '../../screens/players.js';
-import { MODES, LEVELS, currentTheme, plannedCards } from './themes.js';
+import { memorySettings } from './themes.js';
 
-export function modeToggle(onChange) {
-  return segToggle(Object.entries(MODES).map(([id, m]) => ({ id, icon: m.icon, label: m.label })),
-    store.settings.mode, (id) => { store.save({ mode: id }); onChange?.(); }, 'Game mode');
-}
+export const MEMORY_COLORS = ['#f97316', '#f43f5e'];
 
 export function memoryMenu() {
-  const el = h('section', { class: 'screen menu-screen' });
+  const el = h('section', { class: 'screen menu-screen', style: `--c1:${MEMORY_COLORS[0]};--c2:${MEMORY_COLORS[1]}` });
   let players = [];
 
   const selected = () => {
@@ -34,27 +31,25 @@ export function memoryMenu() {
     players = await store.players();
     if (!players.length && !selected().length) store.save({ lastPlayers: ['guest'] });
     const sel = selected();
-    const s = store.settings;
-    const theme = currentTheme();
-    const { total } = await plannedCards();
-    const lvl = LEVELS[s.level] || LEVELS.easy;
-    const openSettings = () => router.go('memory-settings');
+    const m = memorySettings();
 
     const tile = (p) => {
       const order = sel.indexOf(p.id);
       return playerTile(p, { on: order >= 0, badge: String(order + 1), onSelect: () => toggle(p.id), onChange: render });
     };
-    const chip = (icon, text, off = false) => h('button', { type: 'button', class: 'sum-chip' + (off ? ' off' : ''), onclick: openSettings }, ico(icon), text);
+    const item = (icon, text, off = false) => h('span', { class: 'sum-item' + (off ? ' off' : '') }, ico(icon), text);
 
     fill(el,
-      topbar(h('span', { class: 'tb-title' }, ico('g-memory'), 'Memory'), {
+      topbar(h('span', { class: 'tb-title' }, h('span', { class: 'tb-badge' }, ico('g-memory')), 'Memory Cards'), {
         right: [
-          modeToggle(render),
           iconBtn('trophy', 'History', () => router.go('history', { gameId: 'memory' })),
-          iconBtn('settings', 'Settings', openSettings),
+          iconBtn('settings', 'Settings', () => router.go('memory-settings')),
         ],
       }),
       h('div', { class: 'content' },
+        h('div', { class: 'how' },
+          h('span', { class: 'how-chip' }, ico('m-sequence'), 'Flip the cards in order: 1, 2, 3…'),
+          h('span', { class: 'how-chip' }, ico('x-circle'), 'Wrong card? Next player')),
         whoIsPlayingTitle(),
         h('div', { class: 'player-grid' },
           players.map(tile),
@@ -67,32 +62,19 @@ export function memoryMenu() {
               if (p && p.id) { store.save({ lastPlayers: [...selected(), p.id] }); render(); }
             },
           }, h('span', { class: 'avatar add-av', style: '--s:56px' }, ico('plus')), h('span', { class: 'pt-name' }, 'Add player'))),
-        h('h3', { class: 'section-title' }, ico(MODES[s.mode].icon), `${MODES[s.mode].label} game`),
-        h('div', { class: 'summary' },
-          chip(theme.icon, theme.label),
-          chip('cards', `${total} cards`),
-          chip(lvl.icon, lvl.label),
-          chip('eye', s.peek ? '3 sec look' : 'No look', !s.peek),
-          chip('timer', s.timer ? 'Timer on' : 'Timer off', !s.timer)),
+        h('div', { class: 'summary-line', 'aria-label': 'Current settings' },
+          item(m.theme.icon, m.theme.label),
+          item('cards', `${m.cards} cards`),
+          item('eye', m.peek ? `Preview ${m.peekSecs}s` : 'No preview', !m.peek),
+          item('timer', m.timer ? 'Timer on' : 'Timer off', !m.timer)),
         h('div', { class: 'play-row' },
           btn('play', 'Play', play, 'btn-primary btn-play' + (sel.length ? '' : ' disabled')))),
     );
   }
 
-  async function play() {
+  function play() {
     const sel = selected();
     if (!sel.length) { toast('hand', 'Choose who is playing'); return; }
-    const s = store.settings;
-    if (s.mode === 'pair' && s.pairTheme === 'photos') {
-      const count = (await store.photos()).length;
-      if (count < 3) {
-        const r = await alertDialog({ icon: 'image', title: 'Add at least 3 photos first', ok: 'OK', extra: { icon: 'plus', label: 'Add photos' } });
-        if (r === 'extra') router.go('memory-settings');
-        return;
-      }
-    }
-    const { wanted, max, total } = await plannedCards();
-    if (wanted > max) toast('cards', `${total} cards for this theme`);
     router.go('memory-game', { players: sel.map(byId) });
   }
 

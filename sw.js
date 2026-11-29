@@ -2,7 +2,7 @@
 // BUILD is stamped automatically by the GitHub Pages workflow on each deploy,
 // so every deploy produces a new service worker and shows "Update available".
 // If you deploy some other way, change VERSION by hand.
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const BUILD = 'dev';
 const CACHE = `mind-games-${VERSION}-${BUILD}`;
 const RUNTIME = 'mind-games-runtime';

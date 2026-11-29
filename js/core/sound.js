@@ -183,6 +183,21 @@ export const sound = {
   tap() { if (enabled()) voice({ type: 'sine', f: [[0, 700], [0.05, 500]], g: [[0, 0], [0.005, 0.15], [0.06, 0]] }); },
   flip() { if (enabled()) noise({ g: [[0, 0], [0.005, 0.35], [0.08, 0]], filter: { type: 'bandpass', f: [[0, 1800], [0.08, 3500]], q: 1 } }); },
   tick() { if (enabled()) note(880, 0, 0.12, 'sine', 0.25); },
+  /** Quick, higher tick for the last seconds of a countdown. */
+  urgentTick() {
+    if (enabled()) voice({ type: 'square', f: [[0, 1900], [0.03, 1500]], g: [[0, 0], [0.003, 0.06], [0.04, 0]], filter: { f: 2500 } });
+  },
+  /** Chime for a correct step; pitch rises with each step. */
+  chime(n = 1) {
+    if (!enabled()) return;
+    const f = 523 * 2 ** (Math.min(n - 1, 30) / 15);
+    note(f, 0, 0.35, 'sine', 0.22);
+    note(f * 2, 0.02, 0.25, 'sine', 0.06);
+  },
+  /** Losing a life. */
+  lifeLost() {
+    if (enabled()) voice({ type: 'triangle', f: [[0, 440], [0.4, 180]], g: [[0, 0], [0.02, 0.3], [0.45, 0]] });
+  },
   /** Very quiet clock tick for timed games. */
   softTick() {
     if (enabled()) voice({ type: 'sine', f: [[0, 1500], [0.03, 1100]], g: [[0, 0], [0.003, 0.07], [0.04, 0]] });
