@@ -5,7 +5,7 @@
 // getting stuck) or running out of time costs one of 3 lives. Solo ends at Game Over or when every
 // shape is done. Versus: 2–4 players take turns on the same shapes, each with their own lives;
 // most shapes wins, ties go to the lower total time.
-import { h, fill, ico, avatarEl, btn, toast } from '../core/ui.js';
+import { h, fill, ico, avatarEl, toast } from '../core/ui.js';
 import { sound } from '../core/sound.js';
 import { fmtTime } from './common/shell.js';
 
@@ -355,24 +355,9 @@ function runGame(ctx, versus) {
     let n = turn;
     do { n = (n + 1) % ps.length; } while (ps[n].out);
     turn = n;
-    scoreboard(() => startAttempt());
-  }
-
-  function scoreboard(then) {
-    board?.remove();
-    board = null;
-    ctx.pause();
-    const nextP = P();
-    const close = () => { if (!sb.isConnected) return; sb.remove(); ctx.resume(); then(); };
-    const sb = h('div', { class: 'win scoreboard' }, h('div', { class: 'win-card' },
-      h('h2', { class: 'win-title' }, 'Scores'),
-      h('ol', { class: 'win-scores' }, ps.map((x) => h('li', { class: x === nextP ? 'next' : '' },
-        avatarEl(x.p, 34), h('span', { class: 'nm' }, x.p.name),
-        h('span', { class: 'mini-lives' }, Array.from({ length: LIVES }, (_, i) => h('i', { class: i < x.lives ? '' : 'gone' }))),
-        h('b', {}, `${x.done}`)))),
-      h('div', { class: 'next-up' }, ico('arrow-right'), 'Next:', avatarEl(nextP.p, 30), h('b', {}, nextP.p.name)),
-      btn('play', 'Go!', close, 'btn-primary btn-lg')));
-    ctx.layer.append(sb);
+    ctx.setActive(turn, true); // no popup: only the top-bar highlight moves to the next player
+    sound.turn();
+    startAttempt();
   }
 
   function finish() {
@@ -421,7 +406,7 @@ function runGame(ctx, versus) {
     });
   }
 
-  if (versus) scoreboard(() => startAttempt()); else startAttempt();
+  startAttempt();
   return {};
 }
 

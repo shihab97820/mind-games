@@ -246,8 +246,9 @@ export async function puzzlePlay(def) {
   paintTick();
 
   const chipsBox = h('div', { class: 'turn-chips' });
-  const paintChips = () => fill(chipsBox,
-    players.map((p, i) => h('div', { class: 'chip' + (i === active ? ' active' : '') + (players.length === 1 ? ' solo' : ''), style: `--pc:${p.color}`, title: p.name },
+  // Top player bar: the current player's chip glows; `switched` plays a quick highlight when the turn changes.
+  const paintChips = (switched = false) => fill(chipsBox,
+    players.map((p, i) => h('div', { class: 'chip' + (i === active ? ' active' : '') + (switched && i === active ? ' turn-in' : '') + (players.length === 1 ? ' solo' : ''), style: `--pc:${p.color}`, title: p.name },
       avatarEl(p, 32), h('span', { class: 'chip-name' }, p.name))),
     infoChip, timerChip);
   paintChips();
@@ -278,7 +279,11 @@ export async function puzzlePlay(def) {
     onTick(fn) { tickListeners.add(fn); },
     tool(icon, label, fn) { const b = iconBtn(icon, label, fn, 'tool-btn'); tools.append(b); return b; },
     move(n = 1) { if (!finished) { started = true; moves += n; } },
-    setActive(i) { active = i; paintChips(); },
+    setActive(i, switched = false) {
+      if (i === active) return; // already highlighted (keeps a running highlight animation)
+      active = i;
+      paintChips(switched);
+    },
     info(text) { infoChip.hidden = !text; infoChip.textContent = text || ''; },
     setUrgent(v) { urgent = !!v; lastStep = Math.floor(elapsed() / (urgent ? 500 : 1000)); timerChip.classList.toggle('urgent', urgent); },
     penalty(ms) { acc += ms; toast('timer', `+${Math.round(ms / 1000)} seconds`); tick(); },

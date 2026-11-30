@@ -81,14 +81,28 @@ export async function memoryGame({ players }) {
   }
   const setOpen = (c, v) => { c.open = v; c.el.classList.toggle('open', v); };
 
-  function renderChips(bump = false) {
+  /** Top player bar. The current player's chip glows; `switched` plays a quick highlight on it. */
+  function renderChips(bump = false, switched = false) {
+    // Same player still playing: just update the scores in place (keeps any highlight animation running).
+    if (!switched && chips.children.length === ps.length && chips.querySelector('.chip.active') === chips.children[turn]) {
+      ps.forEach((p, i) => {
+        const chip = chips.children[i];
+        chip.querySelector('.chip-score').lastChild.textContent = String(p.best);
+        if (bump && i === turn) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+      });
+      return;
+    }
     fill(chips, ps.map((p, i) => h('div', {
-      class: 'chip' + (i === turn ? ' active' : '') + (bump && i === turn ? ' bump' : ''),
+      class: 'chip' + (i === turn ? ' active' : '') + (bump && i === turn ? ' bump' : '') + (switched && i === turn ? ' turn-in' : ''),
       style: `--pc:${p.color}`,
       title: p.name,
     }, avatarEl(p, 32), ps.length <= 3 ? h('span', { class: 'chip-name' }, p.name) : null,
     h('span', { class: 'chip-score' }, ico('star'), String(p.best)))));
     boardWrap.style.setProperty('--pc', cur().color);
+    const active = chips.querySelector('.chip.active');
+    if (switched && active && chips.scrollWidth > chips.clientWidth) {
+      chips.scrollTo({ left: active.offsetLeft - chips.clientWidth / 2 + active.clientWidth / 2, behavior: 'smooth' });
+    }
   }
 
   const tickTime = () => {
@@ -112,7 +126,7 @@ export async function memoryGame({ players }) {
     layout();
     if (m.peek) await preview();
     if (my !== token) return;
-    if (ps.length > 1) showTurn(begin); else begin();
+    begin();
   }
 
   function begin() {
@@ -157,26 +171,14 @@ export async function memoryGame({ players }) {
     later(done, open.length * gap + 450);
   }
 
-  function showTurn(cb) {
-    const p = cur();
-    lock = true;
-    sound.turn();
-    const b = h('div', { class: 'turn-banner', style: `--pc:${p.color}` },
-      h('div', { class: 'tb-inner' }, avatarEl(p, 110), h('div', { class: 'tb-label' }, 'Your turn'), h('div', { class: 'tb-name' }, p.name)));
-    layer.append(b);
-    const done = () => { if (!b.isConnected) return; b.remove(); cb(); };
-    b.addEventListener('click', done);
-    later(done, 1400);
-  }
-
+  /** Next player: no popup — only the top-bar highlight moves, and they can play straight away. */
   function nextTurn() {
     if (ps.length > 1) {
       turn = (turn + 1) % ps.length;
-      renderChips();
-      showTurn(() => { lock = false; });
-    } else {
-      lock = false;
+      renderChips(false, true);
+      sound.turn();
     }
+    lock = false;
   }
 
   function onCard(c) {

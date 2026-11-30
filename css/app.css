@@ -481,6 +481,11 @@ svg.i { width: 20px; height: 20px; flex: none; display: block; }
 .chip .avatar { box-shadow: none; border-width: 1.5px; }
 .chip.active, .chip.solo { opacity: 1; border-color: var(--pc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 40%, transparent), 0 0 18px color-mix(in srgb, var(--pc) 45%, transparent); }
 .chip.bump .chip-score { animation: pop .45s; }
+/* turn change: the next player's chip lights up (no popup) */
+.chip { transition: opacity .25s, box-shadow .25s, border-color .25s, transform .25s; }
+.chip.active { transform: scale(1.04); }
+.chip.turn-in { animation: turnIn .7s cubic-bezier(.3, 1.5, .5, 1); }
+.chip.turn-in .avatar { animation: turnGlow .9s ease-out; }
 .chip-name { font-size: 13px; font-weight: 650; max-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-score { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .chip-score svg.i, .score svg.i { width: 14px; height: 14px; color: var(--gold); }
@@ -650,6 +655,8 @@ svg.i { width: 20px; height: 20px; flex: none; display: block; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(40px, -30px) scale(1.15); } }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+@keyframes turnIn { 0% { transform: scale(.9); opacity: .55; } 45% { transform: scale(1.16); opacity: 1; } 100% { transform: scale(1.04); } }
+@keyframes turnGlow { 0% { box-shadow: 0 0 0 0 var(--pc); } 60% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--pc) 35%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 @keyframes trophy { 0% { transform: scale(0) rotate(-30deg); } 60% { transform: scale(1.2) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
 @keyframes glowPulse { 0%, 100% { box-shadow: 0 0 30px rgba(251, 191, 36, .45); } 50% { box-shadow: 0 0 60px rgba(251, 191, 36, .8); } }
 @keyframes fall {
