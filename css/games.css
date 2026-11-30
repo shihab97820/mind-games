@@ -175,3 +175,17 @@
 @keyframes starPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
 @keyframes starNudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.45); } }
 @keyframes lifeLost { 0% { transform: scale(1); color: #f43f5e; } 40% { transform: scale(1.6) rotate(-12deg); } 100% { transform: scale(1); } }
+
+/* ----- ⋮ menu: Check for updates ----- */
+.app-menu { display: flex; flex-direction: column; gap: 12px; }
+.narrow-dialog { width: min(360px, 100%); }
+.menu-item {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); color: var(--ink);
+  font-size: 16px; font-weight: 650; text-align: left;
+}
+.menu-item:hover { background: rgba(255, 255, 255, .18); }
+.menu-item svg.i { color: var(--primary-hi); }
+.center { text-align: center; margin: 0; }
+.spinner { width: 44px; height: 44px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, .2); border-top-color: var(--primary-hi); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
